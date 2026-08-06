@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Elite FPL | 1v1 Challenges</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        .header { background: white; border-radius: 28px; padding: 20px 28px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+        .header h1 { font-size: 1.5rem; color: #1a2c3e; }
+        .btn-back { background: #1e6f5c; color: white; border: none; padding: 10px 24px; border-radius: 40px; cursor: pointer; font-weight: 600; text-decoration: none; display: inline-block; }
+
+        .filters { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .filter-btn { padding: 8px 20px; background: white; border: 2px solid #e2e8f0; border-radius: 40px; cursor: pointer; font-weight: 600; transition: all 0.3s; }
+        .filter-btn.active { background: #1e6f5c; color: white; border-color: #1e6f5c; }
+
+        .challenge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+        .challenge-card { background: white; border-radius: 24px; padding: 20px; transition: all 0.3s; }
+        .challenge-card:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,0,0.15); }
+        .challenge-card .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .challenge-card .amount { font-size: 1.5rem; font-weight: 800; color: #1e6f5c; }
+        .challenge-card .status { padding: 4px 12px; border-radius: 40px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+        .status-pending { background: #fef3c7; color: #b76e2e; }
+        .status-accepted { background: #d0f0e4; color: #1e6f5c; }
+        .status-completed { background: #e0e7ff; color: #4338ca; }
+        .status-cancelled { background: #fee2e2; color: #dc2626; }
+
+        .challenge-card .players { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+        .challenge-card .players .vs { font-weight: 800; color: #5f7d8c; }
+        .challenge-card .players .player { text-align: center; }
+        .challenge-card .players .player-name { font-weight: 600; font-size: 0.9rem; }
+        .challenge-card .players .player-team { font-size: 0.75rem; color: #5f7d8c; }
+
+        .challenge-card .details { font-size: 0.8rem; color: #5f7d8c; margin-bottom: 12px; }
+        .challenge-card .actions { display: flex; gap: 8px; }
+        .challenge-card .actions button { flex: 1; padding: 8px; border: none; border-radius: 40px; font-weight: 600; cursor: pointer; transition: all 0.3s; }
+        .btn-accept { background: #16a34a; color: white; }
+        .btn-reject { background: #fee2e2; color: #dc2626; }
+        .btn-cancel { background: #fee2e2; color: #dc2626; }
+
+        .create-card { background: linear-gradient(135deg, #1e6f5c, #059669); border-radius: 24px; padding: 24px; color: white; margin-bottom: 20px; }
+        .create-card h3 { margin-bottom: 16px; }
+        .create-card .form-row { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+        .create-card input, .create-card select { flex: 1; padding: 10px 14px; border: none; border-radius: 12px; font-family: inherit; min-width: 120px; }
+        .create-card .btn-create { padding: 10px 24px; background: white; color: #1e6f5c; border: none; border-radius: 40px; font-weight: 700; cursor: pointer; }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: white; }
+        .empty-state i { font-size: 3rem; margin-bottom: 16px; opacity: 0.5; }
+
+        .toast { position: fixed; bottom: 20px; right: 20px; background: #1e6f5c; color: white; padding: 12px 24px; border-radius: 50px; animation: slideIn 0.3s ease; z-index: 1000; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        .loading { text-align: center; padding: 40px; color: white; }
+        .spinner { display: inline-block; width: 24px; height: 24px; border: 3px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 768px) {
+            .challenge-grid { grid-template-columns: 1fr; }
+            .create-card .form-row { flex-direction: column; }
+        }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-bolt" style="color: #1e6f5c;"></i> 1v1 Challenges</h1>
+            <a href="index.html" class="btn-back"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+        </div>
+
+        <!-- Create Challenge -->
+        <div class="create-card">
+            <h3><i class="fas fa-plus-circle"></i> Create New Challenge</h3>
+            <div class="form-row">
+                <input type="number" id="challengeAmount" placeholder="Amount (min Ksh 100)" min="100" value="100">
+                <input type="number" id="challengeGameweek" placeholder="Gameweek" min="1" max="38" value="1">
+                <select id="challengeType">
+                    <option value="open">Open to Anyone</option>
+                    <option value="specific">Specific Opponent</option>
+                </select>
+            </div>
+            <div class="form-row" id="opponentRow" style="display: none;">
+                <input type="text" id="opponentName" placeholder="Opponent Username">
+            </div>
+            <div class="form-row">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem;">
+                    <input type="checkbox" id="negotiable"> Allow counter-offers
+                </label>
+            </div>
+            <button class="btn-create" onclick="createChallenge()"><i class="fas fa-bolt"></i> Create Challenge</button>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters">
+            <button class="filter-btn active" onclick="filterChallenges('all')">All</button>
+            <button class="filter-btn" onclick="filterChallenges('open')">Open</button>
+            <button class="filter-btn" onclick="filterChallenges('pending')">Pending</button>
+            <button class="filter-btn" onclick="filterChallenges('accepted')">Active</button>
+            <button class="filter-btn" onclick="filterChallenges('mine')">My Challenges</button>
+        </div>
+
+        <!-- Challenge List -->
+        <div id="challengeList">
+            <div class="loading"><div class="spinner"></div><p>Loading challenges...</p></div>
+        </div>
+    </div>
+
+    <script src="api-client.js"></script>
+    <script>
+        let allChallenges = [];
+        let currentUser = null;
+        let currentFilter = 'all';
+
+        // Toggle opponent input
+        document.getElementById('challengeType').addEventListener('change', (e) => {
+            document.getElementById('opponentRow').style.display = e.target.value === 'specific' ? 'flex' : 'none';
+        });
+
+        async function init() {
+            const token = localStorage.getItem('elite_fpl_token');
+            if (!token) {
+                window.location.href = 'index.html';
+                return;
+            }
+
+            api.token = token;
+
+            try {
+                const me = await api.getMe();
+                if (me.success) {
+                    currentUser = me.user;
+                    loadChallenges();
+                }
+            } catch (error) {
+                console.error('Init error:', error);
+                window.location.href = 'index.html';
+            }
+        }
+
+        async function loadChallenges() {
+            try {
+                const data = await api.getChallenges();
+                if (data.success) {
+                    allChallenges = data.challenges;
+                    renderChallenges();
+                }
+            } catch (error) {
+                document.getElementById('challengeList').innerHTML = 
+                    '<div class="empty-state"><i class="fas fa-exclamation-circle"></i><p>Failed to load challenges</p></div>';
+            }
+        }
+
+        function renderChallenges() {
+            const container = document.getElementById('challengeList');
+
+            let filtered = allChallenges;
+
+            if (currentFilter === 'open') {
+                filtered = allChallenges.filter(c => c.isOpen && c.status === 'pending');
+            } else if (currentFilter === 'pending') {
+                filtered = allChallenges.filter(c => c.status === 'pending');
+            } else if (currentFilter === 'accepted') {
+                filtered = allChallenges.filter(c => c.status === 'accepted');
+            } else if (currentFilter === 'mine') {
+                filtered = allChallenges.filter(c => 
+                    c.fromUser?._id === currentUser.id || c.toUser?._id === currentUser.id
+                );
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-bolt"></i><p>No challenges found</p></div>';
+                return;
+            }
+
+            container.innerHTML = '<div class="challenge-grid">' + filtered.map(c => {
+                const isCreator = c.fromUser?._id === currentUser.id;
+                const isTarget = c.toUser?._id === currentUser.id;
+                const canAccept = c.status === 'pending' && !isCreator && (c.isOpen || isTarget);
+                const canCancel = c.status === 'pending' && isCreator;
+
+                const fromName = c.fromUser?.username || 'Unknown';
+                const fromTeam = c.fromUser?.fplTeamName || '';
+                const toName = c.isOpen ? 'Anyone' : (c.toUser?.username || 'Unknown');
+                const toTeam = c.toUser?.fplTeamName || '';
+
+                const statusClass = c.status === 'pending' ? 'status-pending' : 
+                                   c.status === 'accepted' ? 'status-accepted' :
+                                   c.status === 'completed' ? 'status-completed' : 'status-cancelled';
+
+                return `
+                    <div class="challenge-card">
+                        <div class="header-row">
+                            <span class="amount">Ksh ${c.amount}</span>
+                            <span class="status ${statusClass}">${c.status}</span>
+                        </div>
+                        <div class="players">
+                            <div class="player">
+                                <div class="player-name">${fromName}</div>
+                                <div class="player-team">${fromTeam}</div>
+                            </div>
+                            <span class="vs">VS</span>
+                            <div class="player">
+                                <div class="player-name">${toName}</div>
+                                <div class="player-team">${toTeam}</div>
+                            </div>
+                        </div>
+                        <div class="details">
+                            <i class="fas fa-calendar-week"></i> GW ${c.gameweek} 
+                            ${c.negotiable ? '| <i class="fas fa-handshake"></i> Negotiable' : ''}
+                            ${c.isOpen ? '| <i class="fas fa-globe"></i> Open Challenge' : ''}
+                        </div>
+                        <div class="actions">
+                            ${canAccept ? `<button class="btn-accept" onclick="acceptChallenge('${c._id}')"><i class="fas fa-check"></i> Accept</button>` : ''}
+                            ${canAccept ? `<button class="btn-reject" onclick="rejectChallenge('${c._id}')"><i class="fas fa-times"></i> Decline</button>` : ''}
+                            ${canCancel ? `<button class="btn-cancel" onclick="cancelChallenge('${c._id}')"><i class="fas fa-trash"></i> Cancel</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('') + '</div>';
+        }
+
+        function filterChallenges(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            renderChallenges();
+        }
+
+        async function createChallenge() {
+            const amount = parseInt(document.getElementById('challengeAmount').value);
+            const gameweek = parseInt(document.getElementById('challengeGameweek').value);
+            const type = document.getElementById('challengeType').value;
+            const negotiable = document.getElementById('negotiable').checked;
+
+            if (!amount || amount < 100) {
+                showToast('❌ Minimum bet is Ksh 100');
+                return;
+            }
+
+            if (!gameweek || gameweek < 1 || gameweek > 38) {
+                showToast('❌ Invalid gameweek');
+                return;
+            }
+
+            try {
+                await api.createChallenge({
+                    amount,
+                    gameweek,
+                    isOpen: type === 'open',
+                    negotiable
+                });
+
+                showToast('✅ Challenge created!');
+                loadChallenges();
+
+                // Reset form
+                document.getElementById('challengeAmount').value = 100;
+                document.getElementById('challengeGameweek').value = 1;
+                document.getElementById('challengeType').value = 'open';
+                document.getElementById('negotiable').checked = false;
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
+        }
+
+        async function acceptChallenge(id) {
+            try {
+                await api.acceptChallenge(id);
+                showToast('✅ Challenge accepted!');
+                loadChallenges();
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
+        }
+
+        async function rejectChallenge(id) {
+            try {
+                await api.rejectChallenge(id);
+                showToast('Challenge rejected');
+                loadChallenges();
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
+        }
+
+        async function cancelChallenge(id) {
+            try {
+                await api.cancelChallenge(id);
+                showToast('Challenge cancelled');
+                loadChallenges();
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
+        }
+
+        function showToast(message) {
+            const existing = document.querySelector('.toast');
+            if (existing) existing.remove();
+
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // Auto-refresh every 10 seconds
+        setInterval(loadChallenges, 10000);
+
+        init();
+    </script>
+</body>
+</html>
