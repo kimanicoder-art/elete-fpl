@@ -7,6 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <style>
+        /* ... (keep all your existing styles exactly as they are) ... */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             background: linear-gradient(135deg, #f0f4f9 0%, #e8edf5 100%);
@@ -779,6 +780,73 @@
         let selectedDebtType = 'all';
 
         // ============================================
+        // SYNC WITH ADMIN SETTINGS (ADDED)
+        // ============================================
+
+        let adminSettingsFromAPI = null;
+
+        async function syncAdminSettings() {
+            try {
+                const result = await api.getSettings();
+                if (result.success) {
+                    adminSettingsFromAPI = result.settings;
+                    applyAdminSettings();
+                }
+            } catch (error) {
+                console.log('Using local settings (admin not connected)');
+            }
+        }
+
+        function applyAdminSettings() {
+            if (!adminSettingsFromAPI) return;
+            
+            if (adminSettingsFromAPI.currentGameweek) {
+                document.getElementById('gwNumber').textContent = adminSettingsFromAPI.currentGameweek;
+                adminSettings.gameweek.number = adminSettingsFromAPI.currentGameweek;
+            }
+            
+            const entriesOpen = adminSettingsFromAPI.entriesOpen !== false;
+            const payBtn = document.getElementById('payGWBtn');
+            const entriesClosedMsg = document.getElementById('entriesClosedMsg');
+            const timerStatus = document.getElementById('timerStatus');
+            
+            if (!entriesOpen) {
+                payBtn.disabled = true;
+                entriesClosedMsg.style.display = 'block';
+                timerStatus.textContent = '🔒 ENTRY CLOSED';
+            } else {
+                entriesClosedMsg.style.display = 'none';
+                timerStatus.textContent = '⏳ ENTRY OPEN';
+            }
+            adminSettings.gameweek.entriesOpen = entriesOpen;
+            
+            if (adminSettingsFromAPI.deadline) {
+                adminSettings.gameweek.deadline = adminSettingsFromAPI.deadline;
+            }
+            
+            if (adminSettingsFromAPI.announcement) {
+                const div = document.getElementById('adminAnnouncement');
+                div.innerHTML = `<i class="fas fa-bullhorn"></i> <strong>Admin Announcement:</strong> ${adminSettingsFromAPI.announcement}`;
+                div.style.display = 'block';
+                adminSettings.announcement = adminSettingsFromAPI.announcement;
+            }
+            
+            if (adminSettingsFromAPI.postponedMatches) {
+                const div = document.getElementById('postponedAlert');
+                div.innerHTML = `<i class="fas fa-clock"></i> <strong>Postponed:</strong> ${adminSettingsFromAPI.postponedMatches}`;
+                div.style.display = 'block';
+                adminSettings.postponedMatches = adminSettingsFromAPI.postponedMatches;
+            }
+            
+            if (adminSettingsFromAPI.currentMonth) {
+                adminSettings.monthly.currentMonth = adminSettingsFromAPI.currentMonth;
+            }
+            if (adminSettingsFromAPI.monthlyDeadline) {
+                adminSettings.monthly.deadline = adminSettingsFromAPI.monthlyDeadline;
+            }
+        }
+
+        // ============================================
         // AUTH FUNCTIONS
         // ============================================
         function init() {
@@ -797,10 +865,11 @@
             stopDashboardTimers();
         }
 
-        function showDashboard() {
+        async function showDashboard() {
             document.getElementById('authScreen').classList.remove('active');
             document.getElementById('dashboardScreen').style.display = 'block';
             loadUserData();
+            await syncAdminSettings(); // Added: Sync admin settings
             startDashboard();
             updateMotmDisplay();
         }
@@ -1748,9 +1817,18 @@
         }
 
         function updateCountdowns() {
-            const now = new Date(); const deadline = getDeadline(); let diff = deadline - now;
+            const now = new Date(); 
+            let deadline = getDeadline();
+            
+            // If admin has set a deadline, use it
+            if (adminSettingsFromAPI && adminSettingsFromAPI.deadline) {
+                deadline = new Date(adminSettingsFromAPI.deadline);
+            }
+            
+            let diff = deadline - now;
             const isTimerActive = adminSettings.gameweek.isActive !== false;
             const entriesOpen = adminSettings.gameweek.entriesOpen !== false;
+            
             if (!isTimerActive || diff <= 0) {
                 document.getElementById("gwCountdown").innerHTML = "00d 00h 00m 00s";
                 document.getElementById("timerStatus").innerHTML = diff <= 0 ? "🔒 ENTRY CLOSED" : "⏸ TIMER PAUSED";
@@ -1777,6 +1855,12 @@
             let deadline; const now = new Date();
             if (adminSettings.monthly.deadline) deadline = new Date(adminSettings.monthly.deadline);
             else { deadline = new Date(); deadline.setDate(deadline.getDate() + 30); }
+            
+            // If admin has set a monthly deadline, use it
+            if (adminSettingsFromAPI && adminSettingsFromAPI.monthlyDeadline) {
+                deadline = new Date(adminSettingsFromAPI.monthlyDeadline);
+            }
+            
             let diff = deadline - now; if (diff < 0) diff = 0;
             document.getElementById("monthCountdown").innerHTML = `${Math.floor(diff / (1000*60*60*24))}d ${Math.floor((diff / (1000*60*60)) % 24)}h`;
             
@@ -1996,33 +2080,21 @@
         // ============================================
         // ADMIN SYNC
         // ============================================
-        function updateFromAdminSettings() {
-            document.getElementById('gwNumber').innerText = adminSettings.gameweek.number || currentFplGameweek || 1;
-            const entriesOpen = adminSettings.gameweek.entriesOpen !== false;
-            const payBtn = document.getElementById('payGWBtn');
-            const entriesClosedMsg = document.getElementById('entriesClosedMsg');
-            if (!entriesOpen) { payBtn.disabled = true; entriesClosedMsg.style.display = 'block'; document.getElementById('timerStatus').innerHTML = '🔒 ENTRY CLOSED'; }
-            else { entriesClosedMsg.style.display = 'none'; }
-            
-            if (adminSettings.announcement) {
-                const div = document.getElementById('adminAnnouncement');
-                div.innerHTML = `<i class="fas fa-bullhorn"></i> <strong>Admin:</strong> ${adminSettings.announcement}`;
-                div.style.display = 'block';
-                setTimeout(() => { div.style.display = 'none'; }, 10000);
-            }
-            if (adminSettings.postponedMatches) {
-                const div = document.getElementById('postponedAlert');
-                div.innerHTML = `<i class="fas fa-clock"></i> <strong>Postponed:</strong> ${adminSettings.postponedMatches}`;
-                div.style.display = 'block';
-            } else { document.getElementById('postponedAlert').style.display = 'none'; }
-        }
-
         function syncWithAdmin() {
+            // Only sync if we have a valid token
+            if (api.isLoggedIn()) {
+                syncAdminSettings();
+            }
             loadAdminSettings();
             loadChallenges();
             updateFromAdminSettings();
             updateCountdowns();
             updateMonthlyTimer();
+        }
+
+        function updateFromAdminSettings() {
+            // This is now handled by applyAdminSettings()
+            // Keep for backward compatibility
         }
 
         // ============================================
@@ -2054,4 +2126,4 @@
         console.log('🏆 Elite FPL Dashboard loaded!');
     </script>
 </body>
-</html>
+</html> 

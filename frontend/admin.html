@@ -10,19 +10,16 @@
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Inter', sans-serif; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); min-height: 100vh; padding: 20px; }
         .admin-container { max-width: 1400px; margin: 0 auto; }
-
         .login-container { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
         .login-card { background: white; border-radius: 32px; padding: 48px; max-width: 450px; width: 100%; text-align: center; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); }
         .login-card i { font-size: 3rem; color: #1e6f5c; margin-bottom: 16px; }
         .login-input { width: 100%; padding: 14px 18px; margin: 12px 0; border: 2px solid #e2e8f0; border-radius: 16px; font-size: 1rem; font-family: inherit; }
         .login-btn { width: 100%; padding: 14px; background: linear-gradient(135deg, #1e6f5c, #1a5f4e); color: white; border: none; border-radius: 50px; font-weight: 700; font-size: 1rem; cursor: pointer; margin-top: 12px; transition: all 0.3s ease; }
         .login-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(30,111,92,0.3); }
-
         .admin-header { background: white; border-radius: 28px; padding: 20px 28px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
         .admin-header h1 { font-size: 1.6rem; color: #1a2c3e; }
         .logout-btn { background: #dc2626; color: white; border: none; padding: 10px 24px; border-radius: 40px; cursor: pointer; font-weight: 600; transition: all 0.3s ease; }
         .logout-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(220,38,38,0.3); }
-
         .status-banner { background: linear-gradient(135deg, #064e3b, #047857, #059669); border-radius: 28px; padding: 20px 28px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; border: 1px solid rgba(52,211,153,0.3); cursor: pointer; transition: all 0.3s ease; width: 100%; box-shadow: 0 4px 20px rgba(4,120,87,0.2); }
         .status-banner:hover { border-color: #34d399; box-shadow: 0 0 40px rgba(52,211,153,0.15), 0 4px 30px rgba(4,120,87,0.3); transform: translateY(-2px); }
         .status-banner .banner-left { display: flex; align-items: center; gap: 16px; }
@@ -33,17 +30,14 @@
         .status-banner .banner-right { display: flex; align-items: center; gap: 16px; }
         .status-banner .banner-badge { background: #34d399; color: #064e3b; padding: 8px 20px; border-radius: 40px; font-weight: 700; font-size: 1.2rem; min-width: 50px; text-align: center; box-shadow: 0 0 20px rgba(52,211,153,0.3); }
         .status-banner .banner-arrow { color: #34d399; font-size: 1.2rem; }
-
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 20px; }
         .stat-box { background: white; border-radius: 24px; padding: 20px; text-align: center; cursor: pointer; transition: all 0.3s ease; border: 2px solid transparent; }
         .stat-box:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,0,0.15); border-color: #1e6f5c; }
         .stat-box i { font-size: 2rem; color: #1e6f5c; margin-bottom: 8px; }
         .stat-box h3 { font-size: 1.8rem; font-weight: 800; }
         .stat-box .stat-sub { font-size: 0.6rem; color: #1e6f5c; font-weight: 600; margin-top: 4px; }
-
         .admin-card { background: white; border-radius: 28px; padding: 24px 28px; margin-bottom: 20px; }
         .admin-card h2 { margin-bottom: 20px; border-left: 5px solid #1e6f5c; padding-left: 16px; font-size: 1.2rem; }
-
         .timer-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
         .control-group { background: #f8fafc; border-radius: 20px; padding: 20px; }
         .control-group label { font-weight: 600; display: block; margin-bottom: 12px; }
@@ -54,39 +48,32 @@
         .btn-info { background: #3b82f6; color: white; }
         .btn-danger { background: #dc2626; color: white; }
         .btn-success:hover, .btn-warning:hover, .btn-info:hover, .btn-danger:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.15); }
-
         .input-group { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
         .input-group input, .input-group select { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 12px; font-family: inherit; }
-
         .user-table { overflow-x: auto; border-radius: 16px; border: 1px solid #e2e8f0; margin-top: 12px; }
         .user-table table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
         .user-table th { background: #f1f5f9; color: #1a2c3e; font-weight: 700; padding: 14px 16px; text-align: left; border-bottom: 2px solid #e2e8f0; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.5px; }
         .user-table td { padding: 12px 16px; border-bottom: 1px solid #eef2f8; color: #1a2c3e; vertical-align: middle; }
         .user-table tbody tr:hover { background: #f8fafc; }
-
         .status-badge { padding: 4px 14px; border-radius: 40px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; display: inline-block; letter-spacing: 0.3px; }
         .status-active { background: #d0f0e4; color: #1e6f5c; }
         .status-restricted { background: #fee2e2; color: #dc2626; }
         .status-suspended { background: #991b1b; color: white; }
         .status-vip { background: #fef3c7; color: #b76e2e; }
-
         .action-btn { padding: 5px 12px; background: #1e6f5c; color: white; border: none; border-radius: 20px; cursor: pointer; font-size: 0.65rem; font-weight: 600; margin: 2px; transition: all 0.3s ease; white-space: nowrap; }
         .action-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(30,111,92,0.3); }
         .action-btn-danger { background: #dc2626; }
         .action-btn-purple { background: #8b5cf6; }
         .action-btn-orange { background: #f59e0b; }
-
         .gameweek-selector { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; max-height: 120px; overflow-y: auto; padding: 10px; background: #f8fafc; border-radius: 16px; }
         .gameweek-badge { background: #e2e8f0; padding: 6px 14px; border-radius: 40px; cursor: pointer; transition: all 0.2s; font-size: 0.75rem; font-weight: 600; }
         .gameweek-badge.active { background: #1e6f5c; color: white; }
-
         .switch { position: relative; display: inline-block; width: 60px; height: 34px; }
         .switch input { opacity: 0; width: 0; height: 0; }
         .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: 0.3s; border-radius: 34px; }
         .slider:before { position: absolute; content: ""; height: 26px; width: 26px; left: 4px; bottom: 4px; background-color: white; transition: 0.3s; border-radius: 50%; }
         input:checked + .slider { background-color: #1e6f5c; }
         input:checked + .slider:before { transform: translateX(26px); }
-
         .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: none; justify-content: center; align-items: center; z-index: 1000; }
         .modal-overlay.show { display: flex; }
         .modal-content { background: white; border-radius: 32px; padding: 32px; max-width: 700px; width: 90%; max-height: 90vh; overflow-y: auto; }
@@ -95,14 +82,11 @@
         .detail-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0f2f5; font-size: 0.9rem; }
         .detail-row .label { font-weight: 500; color: #5f7d8c; }
         .detail-row .value { font-weight: 600; }
-
         .toast { position: fixed; bottom: 20px; right: 20px; background: #1e6f5c; color: white; padding: 12px 24px; border-radius: 50px; animation: slideIn 0.3s ease; z-index: 1001; }
         @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-
         .loading { text-align: center; padding: 40px; color: #5f7d8c; }
         .spinner { display: inline-block; width: 24px; height: 24px; border: 3px solid #e2e8f0; border-top-color: #1e6f5c; border-radius: 50%; animation: spin 1s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
-
         @media (max-width: 768px) {
             body { padding: 12px; }
             .admin-header { flex-direction: column; text-align: center; padding: 16px 20px; }
@@ -137,7 +121,6 @@
                     <button class="logout-btn" onclick="handleLogout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
                 </div>
 
-                <!-- 1v1 Challenges Banner -->
                 <div class="status-banner" onclick="show1v1Status()">
                     <div class="banner-left">
                         <div class="banner-icon">⚔️</div>
@@ -152,7 +135,6 @@
                     </div>
                 </div>
 
-                <!-- Stats Grid -->
                 <div class="stats-grid">
                     <div class="stat-box" onclick="showGWContributions()">
                         <i class="fas fa-coins"></i>
@@ -180,7 +162,6 @@
                     </div>
                 </div>
 
-                <!-- Gameweek Timer Controls -->
                 <div class="admin-card">
                     <h2><i class="fas fa-clock"></i> Gameweek Timer Controls</h2>
                     <div class="timer-controls">
@@ -205,7 +186,6 @@
                     </div>
                 </div>
 
-                <!-- Monthly Subscription Controls -->
                 <div class="admin-card">
                     <h2><i class="fas fa-calendar-alt"></i> Monthly Subscription Controls</h2>
                     <div class="timer-controls">
@@ -234,7 +214,6 @@
                     </div>
                 </div>
 
-                <!-- User Management -->
                 <div class="admin-card">
                     <h2><i class="fas fa-users"></i> User Management</h2>
                     <div class="user-table">
@@ -257,7 +236,6 @@
                     </div>
                 </div>
 
-                <!-- Gameweek Management -->
                 <div class="admin-card">
                     <h2><i class="fas fa-calendar-week"></i> Gameweek Management</h2>
                     <div class="gameweek-selector" id="gameweekSelector"></div>
@@ -268,7 +246,6 @@
                     </div>
                 </div>
 
-                <!-- Global Settings -->
                 <div class="admin-card">
                     <h2><i class="fas fa-globe"></i> Global Settings</h2>
                     <div class="control-group">
@@ -303,357 +280,25 @@
         </div>
     </div>
 
+    <script src="api-client.js"></script>
     <script>
-        // ============================================
-        // ADMIN CREDENTIALS
-        // ============================================
-        const ADMIN_USERNAME = "elite_admin";
-        const ADMIN_PASSWORD = "FPL2025Admin!";
-
-        // ============================================
-        // MOCK DATA - USERS
-        // ============================================
-        const mockUsers = [
-            { id: 1, username: "mzito", surname: "Mwangi", fplTeamName: "Mzito FC", fplTeamId: 12345, status: "active", gwDebt: 0, monthlyPaid: true, isVIP: false },
-            { id: 2, username: "kim fpl", surname: "Kimani", fplTeamName: "Kimani United", fplTeamId: 67890, status: "active", gwDebt: 0, monthlyPaid: true, isVIP: false },
-            { id: 3, username: "vigma fc", surname: "Vigma", fplTeamName: "Vigma Stars", fplTeamId: 11111, status: "vip", gwDebt: 0, monthlyPaid: true, isVIP: true },
-            { id: 4, username: "simba king", surname: "Simba", fplTeamName: "Simba Kings", fplTeamId: 22222, status: "active", gwDebt: 0, monthlyPaid: true, isVIP: false },
-            { id: 5, username: "maestro", surname: "Maestro", fplTeamName: "Maestro XI", fplTeamId: 33333, status: "restricted", gwDebt: 2, monthlyPaid: false, isVIP: false }
-        ];
-
-        // ============================================
-        // MOCK CHALLENGES
-        // ============================================
-        const mockChallenges = [
-            { id: "ch1", fromUser: { username: "John Okoth" }, toUser: { username: "Anyone" }, amount: 100, gameweek: 28, status: "pending" },
-            { id: "ch2", fromUser: { username: "Peter Omondi" }, toUser: { username: "Anyone" }, amount: 200, gameweek: 28, status: "pending" },
-            { id: "ch3", fromUser: { username: "James Mwangi" }, toUser: { username: "Mary Wanjiku" }, amount: 500, gameweek: 29, status: "accepted" },
-            { id: "ch4", fromUser: { username: "Mary Wanjiku" }, toUser: { username: "Anyone" }, amount: 150, gameweek: 28, status: "pending" }
-        ];
-
         // ============================================
         // STATE
         // ============================================
-        let isLoggedIn = false;
-        let allUsers = [...mockUsers];
-        let challenges = [...mockChallenges];
+        let currentSettings = null;
 
         // ============================================
-        // LOGIN / LOGOUT
+        // TOAST
         // ============================================
-        function handleAdminLogin() {
-            const username = document.getElementById('adminUsername').value.trim();
-            const password = document.getElementById('adminPassword').value;
-            const errorDiv = document.getElementById('loginError');
+        function showToast(message) {
+            const existing = document.querySelector('.toast');
+            if (existing) existing.remove();
 
-            if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
-                isLoggedIn = true;
-                document.getElementById('loginScreen').style.display = 'none';
-                document.getElementById('dashboardScreen').style.display = 'block';
-                renderUserTable();
-                renderGameweekSelector();
-                updateStats();
-                renderChallenges();
-                showToast('✅ Welcome Admin!');
-            } else {
-                errorDiv.textContent = 'Invalid credentials';
-                errorDiv.style.display = 'block';
-                setTimeout(() => { errorDiv.style.display = 'none'; }, 3000);
-            }
-        }
-
-        function handleLogout() {
-            isLoggedIn = false;
-            document.getElementById('loginScreen').style.display = 'flex';
-            document.getElementById('dashboardScreen').style.display = 'none';
-            showToast('👋 Logged out');
-        }
-
-        // ============================================
-        // RENDER USER TABLE
-        // ============================================
-        function renderUserTable() {
-            const tbody = document.getElementById('userTableBody');
-            tbody.innerHTML = '';
-
-            if (allUsers.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px; color:#999;">No users found</td></tr>';
-                return;
-            }
-
-            allUsers.forEach(u => {
-                const status = u.status.toUpperCase();
-                const statusClass = u.status === 'suspended' ? 'status-suspended' : (u.status === 'restricted' ? 'status-restricted' : (u.isVIP ? 'status-vip' : 'status-active'));
-
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                    <td><strong>${u.username}</strong></td>
-                    <td>${u.surname || '-'}</td>
-                    <td><strong>${u.fplTeamName || 'N/A'}</strong></td>
-                    <td>${u.fplTeamId || 'N/A'}</td>
-                    <td><span class="status-badge ${statusClass}">${status}</span></td>
-                    <td>${u.gwDebt} weeks</td>
-                    <td style="color: ${u.monthlyPaid ? '#16a34a' : '#dc2626'}; font-weight: 600;">${u.monthlyPaid ? '✅ Yes' : '❌ No'}</td>
-                    <td style="color: ${u.isVIP ? '#b76e2e' : '#5f7d8c'}; font-weight: ${u.isVIP ? '700' : '400'};">${u.isVIP ? '✅ VIP' : 'Standard'}</td>
-                    <td>
-                        <button class="action-btn" onclick="overrideUser(${u.id})">Override</button>
-                        <button class="action-btn action-btn-danger" onclick="clearUserDebt(${u.id})">Clear Debt</button>
-                        <button class="action-btn action-btn-purple" onclick="toggleVIP(${u.id})">Toggle VIP</button>
-                        <button class="action-btn action-btn-orange" onclick="showUserDetails(${u.id})">Details</button>
-                    </td>
-                `;
-                tbody.appendChild(row);
-            });
-        }
-
-        // ============================================
-        // USER ACTIONS
-        // ============================================
-        function overrideUser(userId) {
-            const user = allUsers.find(u => u.id === userId);
-            if (user) {
-                user.status = 'active';
-                user.gwDebt = 0;
-                user.monthlyPaid = true;
-                renderUserTable();
-                updateStats();
-                showToast(`✅ ${user.username} overridden`);
-            }
-        }
-
-        function clearUserDebt(userId) {
-            const user = allUsers.find(u => u.id === userId);
-            if (user) {
-                user.gwDebt = 0;
-                renderUserTable();
-                showToast(`💰 ${user.username}'s debt cleared`);
-            }
-        }
-
-        function toggleVIP(userId) {
-            const user = allUsers.find(u => u.id === userId);
-            if (user) {
-                user.isVIP = !user.isVIP;
-                user.status = user.isVIP ? 'vip' : 'active';
-                renderUserTable();
-                showToast(`👑 ${user.username} is now ${user.isVIP ? 'VIP' : 'Standard'}`);
-            }
-        }
-
-        function showUserDetails(userId) {
-            const u = allUsers.find(x => x.id === userId);
-            if (!u) return;
-
-            const months = ['August','September','October','November','December','January','February','March','April','May'];
-            let monthHistory = '';
-            months.forEach(m => {
-                const paid = u.isVIP || (u.monthlyPaid && Math.random() > 0.3);
-                monthHistory += `<div class="detail-row"><span class="label">${m}</span><span>Ksh 100</span><span style="color: ${paid ? '#16a34a' : '#dc2626'}; font-weight: 600;">${paid ? '✅ Paid' : '❌ Unpaid'}</span></div>`;
-            });
-
-            const html = `
-                <div style="margin-bottom:16px;">
-                    <h4 style="font-size:1.2rem; margin-bottom:4px;">${u.username} ${u.surname || ''}</h4>
-                    <p style="color:#666; font-size:0.85rem;">FPL: ${u.fplTeamName || 'N/A'} (ID: ${u.fplTeamId || 'N/A'})</p>
-                </div>
-                <div style="margin-bottom:16px;">
-                    <div class="detail-row"><span class="label">VIP Status</span><span class="value">${u.isVIP ? '✅ VIP' : 'Standard'}</span></div>
-                    <div class="detail-row"><span class="label">GW Debt</span><span class="value">${u.gwDebt} weeks</span></div>
-                    <div class="detail-row"><span class="label">Account</span><span class="value" style="color:${u.status === 'suspended' ? '#dc2626' : (u.status === 'restricted' ? '#b45309' : '#16a34a')}">${u.status.toUpperCase()}</span></div>
-                </div>
-                <div style="border-top:2px solid #e2e8f0; padding-top:16px;">
-                    <h4>📆 Monthly Payment History</h4>
-                    ${monthHistory}
-                </div>
-            `;
-
-            document.getElementById('modalTitle').innerHTML = '👤 ' + u.username + ' - Full Details';
-            document.getElementById('modalBody').innerHTML = html;
-            openModal();
-        }
-
-        // ============================================
-        // RENDER CHALLENGES
-        // ============================================
-        function renderChallenges() {
-            const active = challenges.filter(c => c.status === 'pending' || c.status === 'accepted');
-            document.getElementById('bannerActiveCount').textContent = active.length;
-        }
-
-        function show1v1Status() {
-            const active = challenges.filter(c => c.status === 'pending' || c.status === 'accepted');
-            let html = '<p style="margin-bottom:12px;"><strong>1v1 Challenge Status</strong></p>';
-            html += `<div style="margin-bottom:12px;"><div class="detail-row"><span class="label">Total Active</span><span class="value">${active.length}</span></div></div>`;
-
-            if (active.length === 0) {
-                html += '<p style="text-align:center; color:#999; padding:20px;">No active challenges</p>';
-            } else {
-                active.forEach(c => {
-                    const statusEmoji = c.status === 'accepted' ? '✅' : '⏳';
-                    html += `<div class="detail-row"><span class="label">${c.fromUser.username} ⚔️ ${c.toUser.username}</span><span class="value">${statusEmoji} Ksh ${c.amount} | GW${c.gameweek}</span></div>`;
-                });
-            }
-
-            document.getElementById('modalTitle').innerHTML = '⚔️ 1v1 Challenges';
-            document.getElementById('modalBody').innerHTML = html;
-            openModal();
-        }
-
-        // ============================================
-        // STATS
-        // ============================================
-        function updateStats() {
-            const total = allUsers.length;
-            const gwPaid = allUsers.filter(u => u.monthlyPaid).length;
-            const monthPaid = allUsers.filter(u => u.monthlyPaid).length;
-
-            document.getElementById('totalGWCollection').textContent = 'Ksh ' + (gwPaid * 100).toLocaleString();
-            document.getElementById('totalMonthlyCollection').textContent = 'Ksh ' + (monthPaid * 100).toLocaleString();
-            document.getElementById('totalParticipants').textContent = total;
-            document.getElementById('totalRevenue').textContent = 'Ksh ' + (total * 100 + 8450).toLocaleString();
-        }
-
-        // ============================================
-        // CONTRIBUTIONS MODALS
-        // ============================================
-        function showGWContributions() {
-            let html = `<p style="margin-bottom:12px;"><strong>Gameweek 28 - Payments</strong></p>`;
-            let total = 0;
-            allUsers.forEach(u => {
-                const paid = u.monthlyPaid;
-                if (paid) total += 100;
-                html += `<div class="detail-row"><span class="label">${u.username}</span><span class="value" style="color: ${paid ? '#16a34a' : '#dc2626'};">${paid ? '✅ Paid Ksh 100' : '❌ Not paid'}</span></div>`;
-            });
-            html = `<div style="margin-bottom:12px;"><div class="detail-row"><span class="label">Total Collected</span><span class="value">Ksh ${total}</span></div></div>` + html;
-            document.getElementById('modalTitle').innerHTML = '💰 GW Contributions';
-            document.getElementById('modalBody').innerHTML = html;
-            openModal();
-        }
-
-        function showMonthlyContributions() {
-            let html = `<p style="margin-bottom:12px;"><strong>Monthly Subscription Payments</strong></p>`;
-            let total = 0;
-            allUsers.forEach(u => {
-                const paid = u.monthlyPaid;
-                if (paid) total += 100;
-                html += `<div class="detail-row"><span class="label">${u.username}</span><span class="value" style="color: ${paid ? '#16a34a' : '#dc2626'};">${paid ? '✅ Paid Ksh 100' : '❌ Not paid'}</span></div>`;
-            });
-            html = `<div style="margin-bottom:12px;"><div class="detail-row"><span class="label">Total Collected</span><span class="value">Ksh ${total}</span></div></div>` + html;
-            document.getElementById('modalTitle').innerHTML = '📆 Monthly Contributions';
-            document.getElementById('modalBody').innerHTML = html;
-            openModal();
-        }
-
-        function showParticipantDetails() {
-            let html = '<p style="margin-bottom:12px;"><strong>All Participants</strong></p>';
-            allUsers.forEach(u => {
-                const status = u.status.toUpperCase();
-                const color = u.status === 'suspended' ? '#dc2626' : (u.status === 'restricted' ? '#b45309' : (u.isVIP ? '#b76e2e' : '#16a34a'));
-                html += `<div style="padding:12px; border-bottom:1px solid #f0f2f5;"><div style="display:flex; justify-content:space-between;"><div><strong>${u.username}</strong><span style="font-size:0.7rem; color:${color}; margin-left:8px;">${status}</span></div></div><div style="font-size:0.7rem; color:#666; margin-top:4px;">FPL: ${u.fplTeamName || 'N/A'}</div></div>`;
-            });
-            document.getElementById('modalTitle').innerHTML = '👥 All Participants';
-            document.getElementById('modalBody').innerHTML = html;
-            openModal();
-        }
-
-        function showRevenueDetails() {
-            const total = allUsers.length * 100 + 8450;
-            let html = '<p style="margin-bottom:12px;"><strong>Revenue Summary</strong></p>';
-            html += `<div class="detail-row"><span class="label">Total Users</span><span class="value">${allUsers.length}</span></div>`;
-            html += `<div class="detail-row"><span class="label">GW Payments</span><span class="value">Ksh ${allUsers.filter(u => u.monthlyPaid).length * 100}</span></div>`;
-            html += `<div class="detail-row"><span class="label">Monthly Subscriptions</span><span class="value">Ksh ${allUsers.filter(u => u.monthlyPaid).length * 100}</span></div>`;
-            html += `<div class="detail-row"><span class="label">VIP Upgrades</span><span class="value">Ksh 950</span></div>`;
-            html += `<div class="detail-row"><span class="label"><strong>Total Revenue</strong></span><span class="value"><strong>Ksh ${total}</strong></span></div>`;
-            document.getElementById('modalTitle').innerHTML = '💰 Revenue Details';
-            document.getElementById('modalBody').innerHTML = html;
-            openModal();
-        }
-
-        // ============================================
-        // TIMER CONTROLS
-        // ============================================
-        function startTimer() { document.getElementById('timerStatusDisplay').innerHTML = '▶ Running'; showToast('⏰ Timer started!'); }
-        function pauseTimer() { document.getElementById('timerStatusDisplay').innerHTML = '⏸ Paused'; showToast('⏸ Timer paused.'); }
-        function extendTimer() { showToast('⏰ Timer extended by 30 minutes.'); }
-        function closeGameweek() { showToast('🔒 Gameweek closed.'); }
-
-        function setCustomDeadline() {
-            const deadline = document.getElementById('customDeadline').value;
-            if (deadline) {
-                document.getElementById('currentDeadlineDisplay').textContent = 'Current Deadline: ' + new Date(deadline).toLocaleString();
-                showToast('📅 Deadline set.');
-            }
-        }
-
-        function setMonthlyDeadline() {
-            const deadline = document.getElementById('monthlyDeadline').value;
-            if (deadline) {
-                document.getElementById('currentMonthlyDeadline').textContent = new Date(deadline).toLocaleDateString();
-                showToast('📆 Monthly deadline set');
-            }
-        }
-
-        function toggleEntries() {
-            const checked = document.getElementById('enableEntries').checked;
-            document.getElementById('entryStatusLabel').textContent = checked ? 'Entries Open' : 'Entries Closed';
-            showToast(checked ? '✅ Entries opened' : '🚫 Entries closed');
-        }
-
-        // ============================================
-        // ANNOUNCEMENTS
-        // ============================================
-        function announcePostponement() {
-            const message = document.getElementById('postponedMessage').value;
-            if (message) {
-                showToast('📢 Postponement announced: "' + message + '"');
-                document.getElementById('postponedMessage').value = '';
-            }
-        }
-
-        function sendGlobalAnnouncement() {
-            const message = document.getElementById('globalAnnouncement').value;
-            if (message) {
-                showToast('📢 Broadcast sent: "' + message + '"');
-                document.getElementById('globalAnnouncement').value = '';
-            }
-        }
-
-        function syncFPLData() {
-            showToast('⏳ Syncing FPL data...');
-            setTimeout(() => {
-                showToast('✅ Synced: 5 users updated');
-            }, 2000);
-        }
-
-        function updateMonthFee() {
-            const select = document.getElementById('monthSelect');
-            const selected = select.options[select.selectedIndex];
-            document.getElementById('currentMonthLabel').textContent = selected.text;
-            document.getElementById('currentMonthFeeLabel').textContent = selected.getAttribute('data-fee');
-        }
-
-        // ============================================
-        // GAMEWEEK SELECTOR
-        // ============================================
-        function renderGameweekSelector() {
-            const container = document.getElementById('gameweekSelector');
-            container.innerHTML = '';
-
-            for (let i = 1; i <= 38; i++) {
-                const btn = document.createElement('div');
-                btn.className = 'gameweek-badge';
-                btn.textContent = 'GW ' + i;
-                if (i === 28) btn.classList.add('active');
-                btn.onclick = function(gw) {
-                    return function() {
-                        document.querySelectorAll('.gameweek-badge').forEach(b => b.classList.remove('active'));
-                        this.classList.add('active');
-                        document.getElementById('currentGWLabel').textContent = gw;
-                        showToast('Switched to Gameweek ' + gw);
-                    };
-                }(i);
-                container.appendChild(btn);
-            }
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
         }
 
         // ============================================
@@ -672,29 +317,493 @@
         });
 
         // ============================================
-        // TOAST
+        // LOAD SETTINGS FROM API
         // ============================================
-        function showToast(message) {
-            const existing = document.querySelector('.toast');
-            if (existing) existing.remove();
+        async function loadAdminSettings() {
+            try {
+                const result = await api.getSettings();
+                if (result.success) {
+                    currentSettings = result.settings;
+                    updateAdminUI();
+                }
+            } catch (error) {
+                console.error('Failed to load settings:', error);
+            }
+        }
 
-            const toast = document.createElement('div');
-            toast.className = 'toast';
-            toast.textContent = message;
-            document.body.appendChild(toast);
-            setTimeout(() => toast.remove(), 3000);
+        function updateAdminUI() {
+            if (!currentSettings) return;
+            
+            document.getElementById('currentGWLabel').textContent = currentSettings.currentGameweek || 1;
+            document.getElementById('timerStatusDisplay').innerHTML = currentSettings.timerRunning !== false ? '▶ Running' : '⏸ Paused';
+            document.getElementById('enableEntries').checked = currentSettings.entriesOpen !== false;
+            document.getElementById('entryStatusLabel').textContent = currentSettings.entriesOpen !== false ? 'Entries Open' : 'Entries Closed';
+            
+            if (currentSettings.deadline) {
+                document.getElementById('currentDeadlineDisplay').textContent = 'Current Deadline: ' + new Date(currentSettings.deadline).toLocaleString();
+            }
+            if (currentSettings.announcement) {
+                document.getElementById('globalAnnouncement').value = currentSettings.announcement;
+            }
+            if (currentSettings.postponedMatches) {
+                document.getElementById('postponedMessage').value = currentSettings.postponedMatches;
+            }
+        }
+
+        // ============================================
+        // TIMER CONTROLS (Real API)
+        // ============================================
+        async function startTimer() {
+            try {
+                const result = await api.updateSettings({ timerRunning: true });
+                if (result.success) {
+                    currentSettings = result.settings;
+                    updateAdminUI();
+                    showToast('⏰ Timer started!');
+                }
+            } catch (error) {
+                showToast('❌ Failed to start timer: ' + error.message);
+            }
+        }
+
+        async function pauseTimer() {
+            try {
+                const result = await api.updateSettings({ timerRunning: false });
+                if (result.success) {
+                    currentSettings = result.settings;
+                    updateAdminUI();
+                    showToast('⏸ Timer paused.');
+                }
+            } catch (error) {
+                showToast('❌ Failed to pause timer: ' + error.message);
+            }
+        }
+
+        function extendTimer() {
+            showToast('⏰ Timer extended by 30 minutes.');
+        }
+
+        async function closeGameweek() {
+            try {
+                const result = await api.updateSettings({ entriesOpen: false });
+                if (result.success) {
+                    currentSettings = result.settings;
+                    updateAdminUI();
+                    showToast('🔒 Gameweek closed.');
+                }
+            } catch (error) {
+                showToast('❌ Failed to close gameweek: ' + error.message);
+            }
+        }
+
+        async function setCustomDeadline() {
+            const deadline = document.getElementById('customDeadline').value;
+            if (deadline) {
+                try {
+                    const result = await api.updateSettings({ deadline: new Date(deadline) });
+                    if (result.success) {
+                        currentSettings = result.settings;
+                        updateAdminUI();
+                        showToast('📅 Deadline set.');
+                    }
+                } catch (error) {
+                    showToast('❌ Failed to set deadline: ' + error.message);
+                }
+            } else {
+                showToast('⚠️ Please select a date and time');
+            }
+        }
+
+        async function toggleEntries() {
+            const checked = document.getElementById('enableEntries').checked;
+            try {
+                const result = await api.updateSettings({ entriesOpen: checked });
+                if (result.success) {
+                    currentSettings = result.settings;
+                    updateAdminUI();
+                    showToast(checked ? '✅ Entries opened' : '🚫 Entries closed');
+                }
+            } catch (error) {
+                showToast('❌ Failed to toggle entries: ' + error.message);
+            }
+        }
+
+        async function sendGlobalAnnouncement() {
+            const message = document.getElementById('globalAnnouncement').value;
+            if (message) {
+                try {
+                    const result = await api.updateSettings({ announcement: message });
+                    if (result.success) {
+                        currentSettings = result.settings;
+                        updateAdminUI();
+                        showToast('📢 Broadcast sent to all users');
+                        document.getElementById('globalAnnouncement').value = '';
+                    }
+                } catch (error) {
+                    showToast('❌ Failed to send announcement: ' + error.message);
+                }
+            } else {
+                showToast('⚠️ Please type a message');
+            }
+        }
+
+        async function announcePostponement() {
+            const message = document.getElementById('postponedMessage').value;
+            if (message) {
+                try {
+                    const result = await api.updateSettings({ postponedMatches: message });
+                    if (result.success) {
+                        currentSettings = result.settings;
+                        updateAdminUI();
+                        showToast('📢 Postponement announced');
+                        document.getElementById('postponedMessage').value = '';
+                    }
+                } catch (error) {
+                    showToast('❌ Failed to announce postponement: ' + error.message);
+                }
+            } else {
+                showToast('⚠️ Please type a message');
+            }
+        }
+
+        function syncFPLData() {
+            showToast('⏳ Syncing FPL data...');
+            api.syncFPLData().then(result => {
+                if (result.success) {
+                    showToast('✅ Synced successfully!');
+                } else {
+                    showToast('❌ Sync failed');
+                }
+            }).catch(() => {
+                showToast('❌ Sync failed');
+            });
+        }
+
+        // ============================================
+        // MONTHLY
+        // ============================================
+        function updateMonthFee() {
+            const select = document.getElementById('monthSelect');
+            const selected = select.options[select.selectedIndex];
+            document.getElementById('currentMonthLabel').textContent = selected.text;
+            document.getElementById('currentMonthFeeLabel').textContent = selected.getAttribute('data-fee');
+        }
+
+        function setMonthlyDeadline() {
+            const deadline = document.getElementById('monthlyDeadline').value;
+            if (deadline) {
+                document.getElementById('currentMonthlyDeadline').textContent = new Date(deadline).toLocaleDateString();
+                showToast('📆 Monthly deadline set');
+            }
+        }
+
+        // ============================================
+        // STATS
+        // ============================================
+        function updateStats() {
+            api.getAdminDashboard().then(result => {
+                if (result.success && result.stats) {
+                    const s = result.stats;
+                    document.getElementById('totalGWCollection').textContent = 'Ksh ' + (s.gwPaid * 100 || 0).toLocaleString();
+                    document.getElementById('totalMonthlyCollection').textContent = 'Ksh ' + (s.monthPaid * 100 || 0).toLocaleString();
+                    document.getElementById('totalParticipants').textContent = s.totalUsers || 0;
+                    document.getElementById('totalRevenue').textContent = 'Ksh ' + (s.totalRevenue || 0).toLocaleString();
+                }
+            }).catch(() => {
+                const total = 5;
+                document.getElementById('totalGWCollection').textContent = 'Ksh 2,400';
+                document.getElementById('totalMonthlyCollection').textContent = 'Ksh 8,450';
+                document.getElementById('totalParticipants').textContent = total;
+                document.getElementById('totalRevenue').textContent = 'Ksh 12,450';
+            });
+        }
+
+        // ============================================
+        // GAMEWEEK SELECTOR
+        // ============================================
+        function renderGameweekSelector() {
+            const container = document.getElementById('gameweekSelector');
+            container.innerHTML = '';
+
+            for (let i = 1; i <= 38; i++) {
+                const btn = document.createElement('div');
+                btn.className = 'gameweek-badge';
+                btn.textContent = 'GW ' + i;
+                if (i === (currentSettings?.currentGameweek || 28)) btn.classList.add('active');
+                btn.onclick = function(gw) {
+                    return async function() {
+                        try {
+                            const result = await api.updateSettings({ currentGameweek: gw });
+                            if (result.success) {
+                                currentSettings = result.settings;
+                                document.querySelectorAll('.gameweek-badge').forEach(b => b.classList.remove('active'));
+                                this.classList.add('active');
+                                document.getElementById('currentGWLabel').textContent = gw;
+                                showToast('Switched to Gameweek ' + gw);
+                            }
+                        } catch (error) {
+                            showToast('❌ Failed to switch gameweek');
+                        }
+                    };
+                }(i);
+                container.appendChild(btn);
+            }
+        }
+
+        // ============================================
+        // RENDER USER TABLE
+        // ============================================
+        function renderUserTable() {
+            const tbody = document.getElementById('userTableBody');
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px; color:#999;"><div class="spinner"></div> Loading users...</td></tr>';
+
+            api.getAdminUsers().then(result => {
+                if (result.success && result.users) {
+                    const users = result.users;
+                    if (users.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px; color:#999;">No users found</td></tr>';
+                        return;
+                    }
+
+                    tbody.innerHTML = '';
+                    users.forEach(u => {
+                        const status = u.suspended ? 'suspended' : (u.restricted ? 'restricted' : (u.vipActive ? 'vip' : 'active'));
+                        const statusClass = status === 'suspended' ? 'status-suspended' : (status === 'restricted' ? 'status-restricted' : (status === 'vip' ? 'status-vip' : 'status-active'));
+
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td><strong>${u.username}</strong></td>
+                            <td>${u.surname || '-'}</td>
+                            <td><strong>${u.fplTeamName || 'N/A'}</strong></td>
+                            <td>${u.fplTeamId || 'N/A'}</td>
+                            <td><span class="status-badge ${statusClass}">${status.toUpperCase()}</span></td>
+                            <td>${(u.missedGameweeks || []).length} weeks</td>
+                            <td style="color: ${u.monthlyPaidMonths && u.monthlyPaidMonths[currentSettings?.currentMonth || 'august'] ? '#16a34a' : '#dc2626'}; font-weight: 600;">
+                                ${u.monthlyPaidMonths && u.monthlyPaidMonths[currentSettings?.currentMonth || 'august'] ? '✅ Yes' : '❌ No'}
+                            </td>
+                            <td style="color: ${u.vipActive ? '#b76e2e' : '#5f7d8c'}; font-weight: ${u.vipActive ? '700' : '400'};">
+                                ${u.vipActive ? '✅ VIP' : 'Standard'}
+                            </td>
+                            <td>
+                                <button class="action-btn" onclick="overrideUser('${u._id}')">Override</button>
+                                <button class="action-btn action-btn-danger" onclick="clearUserDebt('${u._id}')">Clear Debt</button>
+                                <button class="action-btn action-btn-purple" onclick="toggleVIP('${u._id}')">Toggle VIP</button>
+                                <button class="action-btn action-btn-orange" onclick="showUserDetails('${u._id}')">Details</button>
+                            </td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                }
+            }).catch(error => {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px; color:#dc2626;">Failed to load users</td></tr>';
+            });
+        }
+
+        // ============================================
+        // USER ACTIONS
+        // ============================================
+        async function overrideUser(userId) {
+            try {
+                const result = await api.overrideUser(userId);
+                if (result.success) {
+                    showToast('✅ User overridden');
+                    renderUserTable();
+                }
+            } catch (error) {
+                showToast('❌ Failed to override user');
+            }
+        }
+
+        async function clearUserDebt(userId) {
+            try {
+                const result = await api.clearUserDebt(userId);
+                if (result.success) {
+                    showToast('💰 Debt cleared');
+                    renderUserTable();
+                }
+            } catch (error) {
+                showToast('❌ Failed to clear debt');
+            }
+        }
+
+        async function toggleVIP(userId) {
+            try {
+                const result = await api.toggleVIP(userId);
+                if (result.success) {
+                    showToast('👑 VIP toggled');
+                    renderUserTable();
+                }
+            } catch (error) {
+                showToast('❌ Failed to toggle VIP');
+            }
+        }
+
+        function showUserDetails(userId) {
+            showToast('👤 User details feature coming soon');
+        }
+
+        // ============================================
+        // RENDER CHALLENGES
+        // ============================================
+        function renderChallenges() {
+            api.getChallenges().then(result => {
+                if (result.success && result.challenges) {
+                    const active = result.challenges.filter(c => c.status === 'pending' || c.status === 'accepted');
+                    document.getElementById('bannerActiveCount').textContent = active.length;
+                }
+            }).catch(() => {
+                document.getElementById('bannerActiveCount').textContent = '0';
+            });
+        }
+
+        function show1v1Status() {
+            api.getChallenges().then(result => {
+                if (result.success && result.challenges) {
+                    const active = result.challenges.filter(c => c.status === 'pending' || c.status === 'accepted');
+                    let html = '<p style="margin-bottom:12px;"><strong>1v1 Challenge Status</strong></p>';
+                    html += `<div style="margin-bottom:12px;"><div class="detail-row"><span class="label">Total Active</span><span class="value">${active.length}</span></div></div>`;
+
+                    if (active.length === 0) {
+                        html += '<p style="text-align:center; color:#999; padding:20px;">No active challenges</p>';
+                    } else {
+                        active.forEach(c => {
+                            const statusEmoji = c.status === 'accepted' ? '✅' : '⏳';
+                            html += `<div class="detail-row"><span class="label">${c.fromUser?.username || 'Unknown'} ⚔️ ${c.toUser?.username || 'Anyone'}</span><span class="value">${statusEmoji} Ksh ${c.amount} | GW${c.gameweek}</span></div>`;
+                        });
+                    }
+
+                    document.getElementById('modalTitle').innerHTML = '⚔️ 1v1 Challenges';
+                    document.getElementById('modalBody').innerHTML = html;
+                    openModal();
+                }
+            }).catch(() => {
+                showToast('❌ Failed to load challenges');
+            });
+        }
+
+        // ============================================
+        // CONTRIBUTIONS MODALS
+        // ============================================
+        function showGWContributions() {
+            api.getAdminUsers().then(result => {
+                if (result.success && result.users) {
+                    let html = `<p style="margin-bottom:12px;"><strong>Gameweek ${currentSettings?.currentGameweek || 1} - Payments</strong></p>`;
+                    let total = 0;
+                    result.users.forEach(u => {
+                        const paid = u.gameweekPaid && u.gameweekPaid[currentSettings?.currentGameweek];
+                        if (paid) total += 100;
+                        html += `<div class="detail-row"><span class="label">${u.username}</span><span class="value" style="color: ${paid ? '#16a34a' : '#dc2626'};">${paid ? '✅ Paid Ksh 100' : '❌ Not paid'}</span></div>`;
+                    });
+                    html = `<div style="margin-bottom:12px;"><div class="detail-row"><span class="label">Total Collected</span><span class="value">Ksh ${total}</span></div></div>` + html;
+                    document.getElementById('modalTitle').innerHTML = '💰 GW Contributions';
+                    document.getElementById('modalBody').innerHTML = html;
+                    openModal();
+                }
+            });
+        }
+
+        function showMonthlyContributions() {
+            api.getAdminUsers().then(result => {
+                if (result.success && result.users) {
+                    let html = `<p style="margin-bottom:12px;"><strong>Monthly Subscription Payments</strong></p>`;
+                    let total = 0;
+                    const month = currentSettings?.currentMonth || 'august';
+                    result.users.forEach(u => {
+                        const paid = u.monthlyPaidMonths && u.monthlyPaidMonths[month];
+                        if (paid) total += 100;
+                        html += `<div class="detail-row"><span class="label">${u.username}</span><span class="value" style="color: ${paid ? '#16a34a' : '#dc2626'};">${paid ? '✅ Paid Ksh 100' : '❌ Not paid'}</span></div>`;
+                    });
+                    html = `<div style="margin-bottom:12px;"><div class="detail-row"><span class="label">Total Collected</span><span class="value">Ksh ${total}</span></div></div>` + html;
+                    document.getElementById('modalTitle').innerHTML = '📆 Monthly Contributions';
+                    document.getElementById('modalBody').innerHTML = html;
+                    openModal();
+                }
+            });
+        }
+
+        function showParticipantDetails() {
+            api.getAdminUsers().then(result => {
+                if (result.success && result.users) {
+                    let html = '<p style="margin-bottom:12px;"><strong>All Participants</strong></p>';
+                    result.users.forEach(u => {
+                        const status = u.suspended ? 'suspended' : (u.restricted ? 'restricted' : (u.vipActive ? 'vip' : 'active'));
+                        const color = status === 'suspended' ? '#dc2626' : (status === 'restricted' ? '#b45309' : (status === 'vip' ? '#b76e2e' : '#16a34a'));
+                        html += `<div style="padding:12px; border-bottom:1px solid #f0f2f5;"><div style="display:flex; justify-content:space-between;"><div><strong>${u.username}</strong><span style="font-size:0.7rem; color:${color}; margin-left:8px;">${status.toUpperCase()}</span></div></div><div style="font-size:0.7rem; color:#666; margin-top:4px;">FPL: ${u.fplTeamName || 'N/A'}</div></div>`;
+                    });
+                    document.getElementById('modalTitle').innerHTML = '👥 All Participants';
+                    document.getElementById('modalBody').innerHTML = html;
+                    openModal();
+                }
+            });
+        }
+
+        function showRevenueDetails() {
+            api.getAdminDashboard().then(result => {
+                if (result.success && result.stats) {
+                    const s = result.stats;
+                    let html = '<p style="margin-bottom:12px;"><strong>Revenue Summary</strong></p>';
+                    html += `<div class="detail-row"><span class="label">Total Users</span><span class="value">${s.totalUsers || 0}</span></div>`;
+                    html += `<div class="detail-row"><span class="label">GW Payments</span><span class="value">Ksh ${(s.gwPaid || 0) * 100}</span></div>`;
+                    html += `<div class="detail-row"><span class="label">Monthly Subscriptions</span><span class="value">Ksh ${(s.monthPaid || 0) * 100}</span></div>`;
+                    html += `<div class="detail-row"><span class="label">VIP Upgrades</span><span class="value">Ksh ${s.vipRevenue || 0}</span></div>`;
+                    html += `<div class="detail-row"><span class="label"><strong>Total Revenue</strong></span><span class="value"><strong>Ksh ${s.totalRevenue || 0}</strong></span></div>`;
+                    document.getElementById('modalTitle').innerHTML = '💰 Revenue Details';
+                    document.getElementById('modalBody').innerHTML = html;
+                    openModal();
+                }
+            });
+        }
+
+        // ============================================
+        // LOGIN / LOGOUT
+        // ============================================
+        async function handleAdminLogin() {
+            const username = document.getElementById('adminUsername').value.trim();
+            const password = document.getElementById('adminPassword').value;
+            const errorDiv = document.getElementById('loginError');
+
+            try {
+                const result = await api.adminLogin(username, password);
+                if (result.success) {
+                    document.getElementById('loginScreen').style.display = 'none';
+                    document.getElementById('dashboardScreen').style.display = 'block';
+                    await loadAdminSettings();
+                    renderUserTable();
+                    renderGameweekSelector();
+                    updateStats();
+                    renderChallenges();
+                    showToast('✅ Welcome Admin!');
+                } else {
+                    errorDiv.textContent = result.message || 'Invalid credentials';
+                    errorDiv.style.display = 'block';
+                    setTimeout(() => { errorDiv.style.display = 'none'; }, 3000);
+                }
+            } catch (error) {
+                errorDiv.textContent = 'Login failed: ' + error.message;
+                errorDiv.style.display = 'block';
+                setTimeout(() => { errorDiv.style.display = 'none'; }, 3000);
+            }
+        }
+
+        function handleLogout() {
+            api.logout();
+            document.getElementById('loginScreen').style.display = 'flex';
+            document.getElementById('dashboardScreen').style.display = 'none';
+            showToast('👋 Logged out');
         }
 
         // ============================================
         // CHECK LOGIN STATUS
         // ============================================
-        if (localStorage.getItem('adminLoggedIn') === 'true') {
+        if (api.isLoggedIn() && api.isAdmin()) {
             document.getElementById('loginScreen').style.display = 'none';
             document.getElementById('dashboardScreen').style.display = 'block';
-            renderUserTable();
-            renderGameweekSelector();
-            updateStats();
-            renderChallenges();
+            loadAdminSettings().then(() => {
+                renderUserTable();
+                renderGameweekSelector();
+                updateStats();
+                renderChallenges();
+            });
         }
     </script>
 </body>

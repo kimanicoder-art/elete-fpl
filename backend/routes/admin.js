@@ -33,6 +33,30 @@ router.get('/dashboard', auth, adminOnly, async (req, res) => {
   }
 });
 
+// ============================================
+// GET CURRENT SETTINGS (ADD THIS)
+// ============================================
+router.get('/settings', auth, adminOnly, async (req, res) => {
+  try {
+    let settings = await Settings.findOne();
+    if (!settings) {
+      settings = await Settings.create({
+        currentGameweek: 1,
+        timerRunning: true,
+        entriesOpen: true,
+        deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        announcement: '',
+        postponedMatches: '',
+        monthlyDeadline: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        currentMonth: 'august'
+      });
+    }
+    res.json({ success: true, settings });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // Get all users for admin
 router.get('/users', auth, adminOnly, async (req, res) => {
   try {

@@ -234,6 +234,37 @@ class EliteFPLAPI {
         return this.request('/admin/users');
     }
 
+    // ============================================
+    // SETTINGS ENDPOINTS (ADDED)
+    // ============================================
+    async getSettings() {
+        return this.request('/admin/settings');
+    }
+
+    async updateSettings(settings) {
+        return this.request('/admin/settings', {
+            method: 'PUT',
+            body: settings
+        });
+    }
+
+    async syncAdminSettings() {
+        try {
+            const result = await this.getSettings();
+            if (result.success) {
+                localStorage.setItem('adminSettings', JSON.stringify(result.settings));
+                return result.settings;
+            }
+            return null;
+        } catch (error) {
+            console.error('Sync settings error:', error);
+            return null;
+        }
+    }
+
+    // ============================================
+    // ADMIN - EXISTING ENDPOINTS
+    // ============================================
     async updateAdminSettings(settings) {
         return this.request('/admin/settings', {
             method: 'PUT',
