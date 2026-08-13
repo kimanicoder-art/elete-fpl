@@ -16,8 +16,24 @@
       "dest": "backend/server.js"
     },
     {
+      "src": "/admin.html",
+      "dest": "/frontend/admin.html"
+    },
+    {
+      "src": "/register.html",
+      "dest": "/frontend/register.html"
+    },
+    {
+      "src": "/challenges.html",
+      "dest": "/frontend/challenges.html"
+    },
+    {
+      "src": "/api-client.js",
+      "dest": "/frontend/api-client.js"
+    },
+    {
       "src": "/(.*)",
-      "dest": "frontend/index.html"
+      "dest": "/frontend/index.html"
     }
   ]
 }
