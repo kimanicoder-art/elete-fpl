@@ -16,16 +16,12 @@
       "dest": "backend/server.js"
     },
     {
-      "src": "/admin.html",
-      "dest": "/frontend/admin.html"
+      "src": "/(.*)\\.js",
+      "dest": "/frontend/$1.js"
     },
     {
-      "src": "/register.html",
-      "dest": "/frontend/register.html"
-    },
-    {
-      "src": "/challenges.html",
-      "dest": "/frontend/challenges.html"
+      "src": "/(.*)\\.html",
+      "dest": "/frontend/$1.html"
     },
     {
       "src": "/(.*)",
