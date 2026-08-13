@@ -16,24 +16,16 @@
       "dest": "backend/server.js"
     },
     {
-      "src": "/api/auth/(.*)",
-      "dest": "backend/server.js"
+      "src": "/(.*)\\.js",
+      "dest": "frontend/$1.js"
     },
     {
-      "src": "/admin.html",
-      "dest": "/frontend/admin.html"
-    },
-    {
-      "src": "/register.html",
-      "dest": "/frontend/register.html"
-    },
-    {
-      "src": "/challenges.html",
-      "dest": "/frontend/challenges.html"
+      "src": "/(.*)\\.html",
+      "dest": "frontend/$1.html"
     },
     {
       "src": "/(.*)",
-      "dest": "/frontend/index.html"
+      "dest": "frontend/index.html"
     }
   ]
 }
