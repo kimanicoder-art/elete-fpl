@@ -3,6 +3,8 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const path = require('path');  // ✅ ADD THIS LINE
 require('dotenv').config();
+const cors = require('cors');
+
 
 const app = express();
 

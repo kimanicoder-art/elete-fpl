@@ -52,34 +52,61 @@ router.post('/admin-login', async (req, res) => {
   try {
     const { username, password } = req.body;
 
-    if (username !== process.env.ADMIN_USERNAME || password !== process.env.ADMIN_PASSWORD) {
+    // Read from env vars (MUST be set in Vercel Dashboard)
+    const adminUsername = process.env.ADMIN_USERNAME;
+    const adminPassword = process.env.ADMIN_PASSWORD;
+
+    if (!adminUsername || !adminPassword) {
+      console.error('Missing ADMIN_USERNAME or ADMIN_PASSWORD env vars');
+      return res.status(500).json({ success: false, message: 'Server configuration error' });
+    }
+
+    if (username !== adminUsername || password !== adminPassword) {
       return res.status(400).json({ success: false, message: 'Invalid admin credentials' });
     }
 
-    let user = await User.findOne({ username: 'elite_admin' });
+    let user = await User.findOne({ username: adminUsername });
+
     if (!user) {
+      // Create admin user if missing
       user = new User({
-        username: 'elite_admin',
+        username: adminUsername,
         surname: 'Admin',
         fplTeamName: 'Admin',
         fplTeamId: 0,
         phoneNumber: '0000000000',
-        password: await bcrypt.hash(process.env.ADMIN_PASSWORD, 10),
+        password: await bcrypt.hash(adminPassword, 10),
         role: 'admin'
       });
       await user.save();
+    } else {
+      // Update password if env var changed (fixes stale hash)
+      const isMatch = await bcrypt.compare(adminPassword, user.password);
+      if (!isMatch) {
+        user.password = await bcrypt.hash(adminPassword, 10);
+        await user.save();
+      }
+      // Ensure role is admin
+      if (user.role !== 'admin') {
+        user.role = 'admin';
+        await user.save();
+      }
     }
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET || 'secret', { expiresIn: '7d' });
-    res.json({ success: true, token, user: { ...user._doc, password: undefined } });
+    const token = jwt.sign(
+      { id: user._id },
+      process.env.JWT_SECRET || 'secret',
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      success: true,
+      token,
+      user: { ...user._doc, password: undefined }
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
-});
-
-// Get Me
-router.get('/me', auth, async (req, res) => {
-  res.json({ success: true, user: req.user });
 });
 
 module.exports = router;
