@@ -7,7 +7,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <style>
-        /* ... (keep all your existing styles exactly as they are) ... */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             background: linear-gradient(135deg, #f0f4f9 0%, #e8edf5 100%);
@@ -127,19 +126,14 @@
         .payment-history .row .value.paid { color: #16a34a; }
         .payment-history .row .value.unpaid { color: #dc2626; }
         
-        /* Month Tracker */
         .month-tracker {
             display: grid;
             grid-template-columns: repeat(5, 1fr);
             gap: 4px;
             margin: 8px 0;
         }
-        @media (max-width: 480px) {
-            .month-tracker { grid-template-columns: repeat(3, 1fr); }
-        }
-        @media (min-width: 768px) and (max-width: 1023px) {
-            .month-tracker { grid-template-columns: repeat(4, 1fr); }
-        }
+        @media (max-width: 480px) { .month-tracker { grid-template-columns: repeat(3, 1fr); } }
+        @media (min-width: 768px) and (max-width: 1023px) { .month-tracker { grid-template-columns: repeat(4, 1fr); } }
         .month-pill {
             padding: 4px 4px;
             border-radius: 10px;
@@ -217,7 +211,6 @@
         .all-winners-grid .winner-badge .manager-name { color: #1a2c3e; font-size: 0.55rem; }
         .all-winners-grid .winner-badge .prize-amount { color: #d97706; font-weight: 600; font-size: 0.5rem; }
         
-        /* Debt Summary */
         .debt-summary-box {
             background: #f8fafc;
             border-radius: 12px;
@@ -225,11 +218,7 @@
             margin: 8px 0;
             border: 1px solid #eef2f8;
         }
-        .debt-summary-box .total {
-            font-size: 1rem;
-            font-weight: 700;
-            color: #dc2626;
-        }
+        .debt-summary-box .total { font-size: 1rem; font-weight: 700; color: #dc2626; }
         .debt-summary-box .total.zero { color: #16a34a; }
         
         .debt-breakdown { text-align: left; margin: 6px 0; padding: 8px; background: white; border-radius: 8px; font-size: 0.75rem; }
@@ -250,7 +239,6 @@
         }
         .debt-item.paid { background: #f0fdf4; color: #166534; }
         
-        /* Modal */
         .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 1000; padding: 16px; }
         .modal-overlay.show { display: flex; }
         .modal-content { background: white; border-radius: 20px; padding: 20px; max-width: 480px; width: 100%; text-align: center; max-height: 90vh; overflow-y: auto; }
@@ -264,9 +252,7 @@
             gap: 8px;
             margin: 10px 0;
         }
-        @media (max-width: 480px) {
-            .debt-type-selector { grid-template-columns: 1fr; }
-        }
+        @media (max-width: 480px) { .debt-type-selector { grid-template-columns: 1fr; } }
         .debt-type-selector .debt-option {
             padding: 10px 8px;
             border: 2px solid #e2e8f0;
@@ -304,42 +290,6 @@
         .footer { text-align: center; font-size: 0.6rem; color: #5f7d8c; margin-top: 20px; padding: 12px; border-top: 1px solid #e2e8f0; }
         .footer .service-charge-banner { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 4px 12px; margin-bottom: 8px; display: inline-block; font-size: 0.6rem; }
         
-        .auth-screen { display: none; min-height: 100vh; align-items: center; justify-content: center; padding: 16px; }
-        .auth-screen.active { display: flex; }
-        .auth-card { background: white; border-radius: 28px; padding: 32px; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.15); width: 100%; max-width: 420px; }
-        .auth-card .logo { text-align: center; margin-bottom: 20px; }
-        .auth-card .logo i { font-size: 2.5rem; color: #1e6f5c; }
-        .auth-card .logo h1 { font-size: 1.3rem; color: #1a2c3e; margin-top: 4px; }
-        .auth-card .logo p { color: #5f7d8c; font-size: 0.8rem; }
-        .auth-form-group { margin-bottom: 14px; }
-        .auth-form-group label { display: block; font-weight: 600; font-size: 0.8rem; color: #1a2c3e; margin-bottom: 4px; }
-        .auth-form-group input { width: 100%; padding: 10px 14px; border: 2px solid #e2e8f0; border-radius: 14px; font-size: 0.9rem; font-family: inherit; transition: all 0.3s; }
-        .auth-form-group input:focus { outline: none; border-color: #1e6f5c; }
-        .auth-form-group .hint { font-size: 0.7rem; color: #5f7d8c; margin-top: 3px; }
-        .auth-form-group .error { font-size: 0.7rem; color: #dc2626; margin-top: 3px; display: none; }
-        .auth-form-group .error.show { display: block; }
-        .auth-btn { width: 100%; padding: 12px; background: linear-gradient(135deg, #1e6f5c, #1a5f4e); color: white; border: none; border-radius: 40px; font-weight: 700; font-size: 0.9rem; cursor: pointer; margin-top: 6px; transition: all 0.3s ease; }
-        .auth-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(30,111,92,0.3); }
-        .auth-btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
-        .auth-link { text-align: center; margin-top: 16px; color: #5f7d8c; font-size: 0.85rem; }
-        .auth-link a { color: #1e6f5c; font-weight: 600; text-decoration: none; cursor: pointer; }
-        .auth-tabs { display: flex; gap: 6px; margin-bottom: 20px; }
-        .auth-tab { flex: 1; padding: 8px; text-align: center; border-radius: 10px; font-weight: 600; font-size: 0.85rem; cursor: pointer; background: #f1f5f9; color: #64748b; border: 2px solid transparent; transition: all 0.3s; }
-        .auth-tab.active { background: #1e6f5c; color: white; }
-        .auth-tab:hover:not(.active) { background: #e2e8f0; }
-        .auth-panel { display: none; }
-        .auth-panel.active { display: block; }
-        .auth-success { background: #d0f0e4; color: #1e6f5c; padding: 12px; border-radius: 14px; margin-bottom: 12px; display: none; }
-        .auth-success.show { display: block; }
-        .auth-error { background: #fee2e2; color: #dc2626; padding: 12px; border-radius: 14px; margin-bottom: 12px; display: none; }
-        .auth-error.show { display: block; }
-        .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; margin-right: 6px; vertical-align: middle; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .fpl-valid { color: #16a34a; font-size: 0.7rem; margin-top: 3px; display: none; }
-        .fpl-valid.show { display: block; }
-        .fpl-invalid { color: #dc2626; font-size: 0.7rem; margin-top: 3px; display: none; }
-        .fpl-invalid.show { display: block; }
-        
         .challenge-notification { position: fixed; top: 12px; right: 12px; background: white; border-radius: 14px; padding: 14px 16px; max-width: 300px; width: 90%; box-shadow: 0 12px 40px rgba(0,0,0,0.15); z-index: 2000; animation: slideDown 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55); border-left: 4px solid #9333ea; }
         .challenge-notification .notif-header { display: flex; justify-content: space-between; align-items: start; }
         .challenge-notification .notif-close { background: none; border: none; font-size: 1.1rem; cursor: pointer; color: #999; padding: 2px; }
@@ -363,7 +313,6 @@
             .timer-digits { font-size: 1rem; }
             .month-tracker { grid-template-columns: repeat(3, 1fr); }
             .debt-type-selector { grid-template-columns: 1fr; }
-            .auth-card { padding: 20px; }
             .motm-card .winner-name { font-size: 0.85rem; }
             .all-winners-grid { grid-template-columns: repeat(2, 1fr); }
         }
@@ -379,83 +328,6 @@
     </style>
 </head>
 <body>
-
-    <!-- ==================== AUTH SCREEN ==================== -->
-    <div id="authScreen" class="auth-screen active">
-        <div class="auth-card">
-            <div class="logo">
-                <i class="fas fa-futbol"></i>
-                <h1>Elite FPL</h1>
-                <p>Self-pay · Weekly & Season Jackpot</p>
-            </div>
-
-            <div class="auth-tabs">
-                <div class="auth-tab active" onclick="switchAuthTab('login')" id="tabLogin">Login</div>
-                <div class="auth-tab" onclick="switchAuthTab('register')" id="tabRegister">Register</div>
-            </div>
-
-            <div id="authSuccess" class="auth-success"><i class="fas fa-check-circle"></i> <span id="authSuccessText">Success!</span></div>
-            <div id="authError" class="auth-error"><i class="fas fa-exclamation-circle"></i> <span id="authErrorText">Error</span></div>
-
-            <div id="loginPanel" class="auth-panel active">
-                <div class="auth-form-group">
-                    <label>Username</label>
-                    <input type="text" id="loginUsername" placeholder="Enter username">
-                </div>
-                <div class="auth-form-group">
-                    <label>Password</label>
-                    <input type="password" id="loginPassword" placeholder="Enter password">
-                </div>
-                <button class="auth-btn" id="loginBtn" onclick="handleLogin()">Login</button>
-                <div class="auth-link">Don't have an account? <a onclick="switchAuthTab('register')">Register</a></div>
-            </div>
-
-            <div id="registerPanel" class="auth-panel">
-                <div class="auth-form-group">
-                    <label>Username <span class="required">*</span></label>
-                    <input type="text" id="regUsername" placeholder="Choose a username">
-                    <div class="error" id="regUsernameError">Username must be at least 3 characters</div>
-                </div>
-                <div class="auth-form-group">
-                    <label>Surname <span class="required">*</span></label>
-                    <input type="text" id="regSurname" placeholder="Your surname">
-                    <div class="error" id="regSurnameError">Surname is required</div>
-                </div>
-                <div class="auth-form-group">
-                    <label>FPL Team Name <span class="required">*</span></label>
-                    <input type="text" id="regFplTeamName" placeholder="Your FPL team name">
-                    <div class="error" id="regFplTeamNameError">FPL team name is required</div>
-                </div>
-                <div class="auth-form-group">
-                    <label>FPL Team ID <span class="required">*</span></label>
-                    <input type="number" id="regFplTeamId" placeholder="e.g., 12345" onchange="validateFPLTeamInput()" onkeyup="validateFPLTeamInput()">
-                    <div class="hint">Find this in your FPL profile URL: fantasy.premierleague.com/entry/<strong>12345</strong>/</div>
-                    <div class="fpl-valid" id="fplValidMsg"><i class="fas fa-check-circle"></i> Valid FPL Team!</div>
-                    <div class="fpl-invalid" id="fplInvalidMsg"><i class="fas fa-exclamation-circle"></i> Invalid FPL Team ID</div>
-                    <div class="error" id="regFplTeamIdError">Valid FPL Team ID required</div>
-                </div>
-                <div class="auth-form-group">
-                    <label>Phone Number <span class="required">*</span></label>
-                    <input type="tel" id="regPhone" placeholder="2547XX XXX XXX">
-                    <div class="hint">Format: 2547XXXXXXXX (for M-Pesa)</div>
-                    <div class="error" id="regPhoneError">Enter a valid Kenyan number (2547XXXXXXXX)</div>
-                </div>
-                <div class="auth-form-group">
-                    <label>Password <span class="required">*</span></label>
-                    <input type="password" id="regPassword" placeholder="Create a password">
-                    <div class="hint">Minimum 6 characters</div>
-                    <div class="error" id="regPasswordError">Password must be at least 6 characters</div>
-                </div>
-                <div class="auth-form-group">
-                    <label>Confirm Password <span class="required">*</span></label>
-                    <input type="password" id="regConfirmPassword" placeholder="Confirm password">
-                    <div class="error" id="regConfirmPasswordError">Passwords do not match</div>
-                </div>
-                <button class="auth-btn" id="registerBtn" onclick="handleRegister()">Create Account</button>
-                <div class="auth-link">Already have an account? <a onclick="switchAuthTab('login')">Login</a></div>
-            </div>
-        </div>
-    </div>
 
     <!-- ==================== DASHBOARD ==================== -->
     <div id="dashboardScreen" style="display:none;">
@@ -495,7 +367,6 @@
 
             <!-- Row 1: Gameweek, Monthly Sub, VIP -->
             <div class="dashboard-grid">
-                <!-- Gameweek -->
                 <div class="card">
                     <h2><i class="fas fa-calendar-week"></i> Gameweek <span id="gwNumber">1</span></h2>
                     <div class="timer-block">
@@ -520,7 +391,6 @@
                     <div class="info-warning" id="entriesClosedMsg" style="display:none;">🚫 Entries closed</div>
                 </div>
 
-                <!-- Monthly Sub -->
                 <div class="card">
                     <h2><i class="fas fa-chart-line"></i> Monthly Sub</h2>
                     <div class="flex-between">
@@ -534,7 +404,6 @@
                     
                     <button class="btn btn-outline" id="payMonthlyBtn"><i class="fas fa-hand-holding-usd"></i> Pay Monthly</button>
                     
-                    <!-- Month Tracker -->
                     <div style="margin-top:8px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                             <span style="font-size:0.65rem; font-weight:600; color:#5f7d8c;">📅 Month Tracker</span>
@@ -553,7 +422,6 @@
                     <div id="monthlySuspensionWarning" class="suspension-warning" style="display:none;">🚫 SUSPENDED</div>
                 </div>
 
-                <!-- VIP -->
                 <div class="card">
                     <h2><i class="fas fa-gem"></i> VIP Season Pass</h2>
                     <p><strong>Ksh 950 upfront</strong> (Full Season)</p>
@@ -565,7 +433,6 @@
 
             <!-- Row 2: Leaderboard, Payment & Debt, MOTM -->
             <div class="dashboard-grid">
-                <!-- Leaderboard -->
                 <div class="card">
                     <h2><i class="fas fa-ranking-star"></i> GW Leaderboard</h2>
                     <div class="leaderboard" id="gwLeaderboard">
@@ -584,7 +451,6 @@
                     </button>
                 </div>
 
-                <!-- Payment & Debt - FIXED -->
                 <div class="card">
                     <h2><i class="fas fa-coins"></i> Payment & Debt Overview</h2>
                     
@@ -608,8 +474,6 @@
                     </div>
 
                     <div id="debtList" class="debt-list"></div>
-
-                    <!-- Debt Summary with working Pay button -->
                     <div id="debtSummaryContainer"></div>
 
                     <button class="btn-outline btn" id="payForFriendBtn"><i class="fas fa-user-friends"></i> Pay for another member</button>
@@ -618,7 +482,6 @@
                     <div id="debtInfoMsg2" class="info-warning" style="display:none; margin-top:6px;"></div>
                 </div>
 
-                <!-- Manager of the Month -->
                 <div class="card">
                     <h2><i class="fas fa-crown" style="color:#f59e0b;"></i> Manager of the Month</h2>
                     
@@ -670,7 +533,6 @@
             </div>
         </div>
 
-        <!-- FAB -->
         <div class="fab" id="fab">
             <button onclick="toggleFabDropdown()">⚔️ <span id="activeChallengeCount">0</span></button>
             <div class="fab-dropdown" id="fabDropdown">
@@ -679,7 +541,6 @@
             </div>
         </div>
 
-        <!-- Payment Modal -->
         <div class="modal-overlay" id="paymentModal">
             <div class="modal-content">
                 <h3>M-Pesa Payment</h3>
@@ -690,7 +551,6 @@
             </div>
         </div>
 
-        <!-- Fixed Catch-Up Modal -->
         <div class="modal-overlay" id="catchUpModal">
             <div class="modal-content">
                 <button class="modal-close" onclick="closeCatchUpModal()">✕</button>
@@ -721,7 +581,6 @@
             </div>
         </div>
 
-        <!-- Full Leaderboard Modal -->
         <div class="modal-overlay" id="leaderboardModal">
             <div class="modal-content" style="max-width:700px;">
                 <button class="modal-close" onclick="closeLeaderboardModal()">✕</button>
@@ -730,6 +589,7 @@
             </div>
         </div>
     </div>
+
     <script src="api-client.js"></script>
     <script>
         // ============================================
@@ -743,7 +603,7 @@
             MAX_MONTHLY_DEBT: 2,
             SERVICE_CHARGE_PCT: 0.10,
             PRIZE_SPLIT: { first: 0.45, second: 0.27, third: 0.18 },
-            FPL_LEAGUE_ID: 1200858,
+            FPL_LEAGUE_ID: 632579,
             MOTM_PRIZE: 200,
             SEASON_MONTHS: [
                 { name: 'Aug', fee: 100, key: 'august' },
@@ -778,13 +638,11 @@
         let currentFplGameweek = 1;
         let motmWinners = {};
         let selectedDebtType = 'all';
-
-        // ============================================
-        // SYNC WITH ADMIN SETTINGS (ADDED)
-        // ============================================
-
         let adminSettingsFromAPI = null;
 
+        // ============================================
+        // SYNC WITH ADMIN SETTINGS
+        // ============================================
         async function syncAdminSettings() {
             try {
                 const result = await api.getSettings();
@@ -847,221 +705,51 @@
         }
 
         // ============================================
-        // AUTH FUNCTIONS
-        // ============================================
-        function init() {
-            const saved = localStorage.getItem('elite_fpl_current_user');
-            if (saved) {
-                try { currentUser = JSON.parse(saved); showDashboard(); }
-                catch(e) { localStorage.removeItem('elite_fpl_current_user'); showAuth(); }
-            } else { showAuth(); }
-            loadMotmData();
-            loadAllUsers();
-        }
-
-        function showAuth() {
-            document.getElementById('authScreen').classList.add('active');
-            document.getElementById('dashboardScreen').style.display = 'none';
-            stopDashboardTimers();
-        }
-
-        async function showDashboard() {
-            document.getElementById('authScreen').classList.remove('active');
-            document.getElementById('dashboardScreen').style.display = 'block';
-            loadUserData();
-            await syncAdminSettings(); // Added: Sync admin settings
-            startDashboard();
-            updateMotmDisplay();
-        }
-
-        function switchAuthTab(tab) {
-            document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
-            document.querySelectorAll('.auth-panel').forEach(p => p.classList.remove('active'));
-            document.getElementById('authSuccess').classList.remove('show');
-            document.getElementById('authError').classList.remove('show');
-            if (tab === 'login') { document.getElementById('tabLogin').classList.add('active'); document.getElementById('loginPanel').classList.add('active'); }
-            else { document.getElementById('tabRegister').classList.add('active'); document.getElementById('registerPanel').classList.add('active'); }
-        }
-
-        function showAuthSuccess(msg) { const el = document.getElementById('authSuccess'); document.getElementById('authSuccessText').textContent = msg; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 5000); }
-        function showAuthError(msg) { const el = document.getElementById('authError'); document.getElementById('authErrorText').textContent = msg; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 5000); }
-
-        function setAuthLoading(btnId, loading) {
-            const btn = document.getElementById(btnId);
-            if (loading) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Please wait...'; }
-            else { btn.disabled = false; btn.innerHTML = btnId === 'loginBtn' ? 'Login' : 'Create Account'; }
-        }
-
-        // ============================================
-        // FPL VALIDATION
-        // ============================================
-        async function validateFPLTeamInput() {
-            const input = document.getElementById('regFplTeamId');
-            const fplTeamId = parseInt(input.value);
-            const validMsg = document.getElementById('fplValidMsg');
-            const invalidMsg = document.getElementById('fplInvalidMsg');
-
-            if (!fplTeamId || fplTeamId < 1) {
-                validMsg.classList.remove('show');
-                invalidMsg.classList.remove('show');
-                return;
-            }
-
-            try {
-                const res = await fetch(`https://corsproxy.io/?https://fantasy.premierleague.com/api/entry/${fplTeamId}/`);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data.name) {
-                        validMsg.classList.add('show');
-                        invalidMsg.classList.remove('show');
-                        document.getElementById('regFplTeamName').value = data.name;
-                        return;
-                    }
-                }
-                validMsg.classList.remove('show');
-                invalidMsg.classList.add('show');
-            } catch (e) {
-                validMsg.classList.remove('show');
-                invalidMsg.classList.add('show');
-            }
-        }
-
-        // ============================================
-        // LOGIN
-        // ============================================
-        async function handleLogin() {
-            const username = document.getElementById('loginUsername').value.trim();
-            const password = document.getElementById('loginPassword').value;
-            if (!username || !password) { showAuthError('Please enter both username and password'); return; }
-            setAuthLoading('loginBtn', true);
-
-            try {
-                const res = await fetch('http://localhost:5000/api/auth/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, password })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    currentUser = data.user;
-                    localStorage.setItem('elite_fpl_current_user', JSON.stringify(currentUser));
-                    if (data.token) localStorage.setItem('elite_fpl_token', data.token);
-                    showAuthSuccess('Login successful!');
-                    setTimeout(() => showDashboard(), 1000);
-                    setAuthLoading('loginBtn', false);
-                    return;
-                }
-            } catch(e) { console.log('Backend login failed:', e.message); }
-
-            const users = JSON.parse(localStorage.getItem('elite_fpl_users') || '[]');
-            const found = users.find(u => u.username === username && u.password === password);
-            if (found) {
-                currentUser = { ...found }; delete currentUser.password;
-                localStorage.setItem('elite_fpl_current_user', JSON.stringify(currentUser));
-                showAuthSuccess('Login successful!');
-                setTimeout(() => showDashboard(), 1000);
-            } else { showAuthError('Invalid username or password'); }
-            setAuthLoading('loginBtn', false);
-        }
-
-        // ============================================
-        // REGISTER
-        // ============================================
-        async function handleRegister() {
-            document.querySelectorAll('.auth-form-group .error').forEach(e => e.classList.remove('show'));
-            document.getElementById('authError').classList.remove('show');
-
-            const username = document.getElementById('regUsername').value.trim();
-            const surname = document.getElementById('regSurname').value.trim();
-            const fplTeamName = document.getElementById('regFplTeamName').value.trim();
-            const fplTeamId = parseInt(document.getElementById('regFplTeamId').value);
-            const phoneNumber = document.getElementById('regPhone').value.trim();
-            const password = document.getElementById('regPassword').value;
-            const confirmPassword = document.getElementById('regConfirmPassword').value;
-
-            let hasError = false;
-            if (username.length < 3) { document.getElementById('regUsernameError').classList.add('show'); hasError = true; }
-            if (!surname) { document.getElementById('regSurnameError').classList.add('show'); hasError = true; }
-            if (!fplTeamName) { document.getElementById('regFplTeamNameError').classList.add('show'); hasError = true; }
-            if (!fplTeamId || fplTeamId < 1) { document.getElementById('regFplTeamIdError').classList.add('show'); hasError = true; }
-            if (!phoneNumber.match(/^2547\d{8}$/)) { document.getElementById('regPhoneError').classList.add('show'); hasError = true; }
-            if (password.length < 6) { document.getElementById('regPasswordError').classList.add('show'); hasError = true; }
-            if (password !== confirmPassword) { document.getElementById('regConfirmPasswordError').classList.add('show'); hasError = true; }
-
-            if (hasError) return;
-
-            const fplValid = await validateFPLTeam(fplTeamId);
-            if (!fplValid) {
-                document.getElementById('regFplTeamIdError').classList.add('show');
-                document.getElementById('regFplTeamIdError').textContent = 'Invalid FPL Team ID. Please check and try again.';
-                return;
-            }
-
-            setAuthLoading('registerBtn', true);
-
-            const existingUsers = JSON.parse(localStorage.getItem('elite_fpl_users') || '[]');
-            if (existingUsers.find(u => u.username === username)) {
-                showAuthError('Username already taken. Please choose another.');
-                setAuthLoading('registerBtn', false);
-                return;
-            }
-
-            const newUser = {
-                id: Date.now(),
-                username, surname, fplTeamName: fplValid.teamName || fplTeamName,
-                fplTeamId, phoneNumber, password,
-                membershipType: 'standard',
-                joinedAt: new Date().toISOString(),
-                monthlyPaidMonths: {}, gameweekPaid: {}, vipActive: false,
-                restricted: false, suspended: false, missedGameweeks: [], missedMonths: []
-            };
-
-            try {
-                const res = await fetch('http://localhost:5000/api/auth/register', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(newUser)
-                });
-                const result = await res.json();
-                if (result.success) {
-                    showAuthSuccess('Account created! Please login.');
-                    setTimeout(() => switchAuthTab('login'), 1500);
-                    setAuthLoading('registerBtn', false);
-                    return;
-                }
-            } catch(e) { console.log('Backend register failed:', e.message); }
-
-            existingUsers.push(newUser);
-            localStorage.setItem('elite_fpl_users', JSON.stringify(existingUsers));
-            showAuthSuccess('Account created! Please login.');
-            setTimeout(() => { switchAuthTab('login'); setAuthLoading('registerBtn', false); }, 1500);
-        }
-
-        async function validateFPLTeam(fplTeamId) {
-            try {
-                const res = await fetch(`https://corsproxy.io/?https://fantasy.premierleague.com/api/entry/${fplTeamId}/`);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data.name) return { valid: true, teamName: data.name, playerName: data.player_first_name + ' ' + data.player_last_name };
-                }
-                return { valid: false };
-            } catch(e) { return { valid: false }; }
-        }
-
-        // ============================================
         // LOGOUT
         // ============================================
         function handleLogout() {
-            currentUser = null;
-            localStorage.removeItem('elite_fpl_current_user');
-            localStorage.removeItem('elite_fpl_token');
+            api.logout();
             stopDashboardTimers();
-            showAuth();
-            switchAuthTab('login');
+            window.location.href = 'login.html';
         }
 
         // ============================================
         // DASHBOARD
+        // ============================================
+        function init() {
+            if (!api.isLoggedIn()) {
+                window.location.href = 'login.html';
+                return;
+            }
+            loadUserProfile();
+            loadMotmData();
+        }
+
+        async function loadUserProfile() {
+            try {
+                const result = await api.getProfile();
+                if (result.success && result.user) {
+                    currentUser = result.user;
+                    user = { ...user, ...currentUser };
+                    showDashboard();
+                } else {
+                    handleLogout();
+                }
+            } catch (error) {
+                handleLogout();
+            }
+        }
+
+        function showDashboard() {
+            document.getElementById('dashboardScreen').style.display = 'block';
+            loadUserData();
+            syncAdminSettings();
+            startDashboard();
+            updateMotmDisplay();
+        }
+
+        // ============================================
+        // USER DATA
         // ============================================
         function loadUserData() {
             if (currentUser) { 
@@ -1084,50 +772,14 @@
             saveUser();
         }
 
-        function startDashboard() {
-            calculatePrizePools();
-            updateUI();
-            updateCountdowns();
-            updateMonthlyTimer();
-            fetchFPLCurrentGameweek();
-            fetchFPLLeaderboard();
-            checkDebtStatus();
-            countdownInterval = setInterval(updateCountdowns, 1000);
-            monthlyInterval = setInterval(updateMonthlyTimer, 60000);
-            syncInterval = setInterval(syncWithAdmin, 2000);
-            fplInterval = setInterval(fetchFPLLeaderboard, 300000);
-        }
-
-        function stopDashboardTimers() {
-            if (countdownInterval) clearInterval(countdownInterval);
-            if (monthlyInterval) clearInterval(monthlyInterval);
-            if (syncInterval) clearInterval(syncInterval);
-            if (fplInterval) clearInterval(fplInterval);
-        }
-
-        function loadAdminSettings() {
-            const saved = localStorage.getItem('adminSettings');
-            if (saved) adminSettings = JSON.parse(saved);
-        }
-
         function loadAllUsers() {
             const saved = localStorage.getItem('fplAllUsers');
             if (saved) allUsers = JSON.parse(saved);
-            const registered = JSON.parse(localStorage.getItem('elite_fpl_users') || '[]');
-            allUsers = [...allUsers, ...registered];
-        }
-
-        function loadChallenges() {
-            const saved = localStorage.getItem('challenges');
-            if (saved) { challenges = JSON.parse(saved); checkForPendingChallenges(); updateActiveChallenges(); }
         }
 
         function saveUser() {
-            localStorage.setItem('fplUser', JSON.stringify(user));
-            const users = JSON.parse(localStorage.getItem('elite_fpl_users') || '[]');
-            const idx = users.findIndex(u => u.id === user.id);
-            if (idx >= 0) { users[idx] = { ...users[idx], ...user }; localStorage.setItem('elite_fpl_users', JSON.stringify(users)); }
-            const session = { ...user }; delete session.password;
+            const session = { ...user }; 
+            delete session.password;
             localStorage.setItem('elite_fpl_current_user', JSON.stringify(session));
         }
 
@@ -1355,40 +1007,53 @@
         }
 
         // ============================================
-        // FPL API
+        // FPL API (BACKEND-CACHED)
         // ============================================
-        async function fetchFPLCurrentGameweek() {
+        async function loadFPLLeague() {
             try {
-                const res = await fetch('https://corsproxy.io/?https://fantasy.premierleague.com/api/bootstrap-static/');
-                const data = await res.json();
-                const currentEvent = data.events?.find(e => e.is_current) || data.events?.find(e => e.is_next) || data.events?.[0];
-                if (currentEvent) { currentFplGameweek = currentEvent.id; document.getElementById('gwNumber').innerText = currentFplGameweek; }
-            } catch(e) { console.log('FPL GW fetch failed:', e); }
+                const result = await api.getFPLLeaderboard(632579);
+                if (!result.success || !result.data) return;
+                
+                const standings = result.data.standings.results;
+                const leagueName = result.data.league?.name || 'Elite FPL League';
+                
+                fullGWLeaderboard = [...standings].sort((a, b) => (b.event_total || 0) - (a.event_total || 0));
+                fullSeasonLeaderboard = [...standings].sort((a, b) => (b.total || 0) - (a.total || 0));
+
+                const gwTop3 = fullGWLeaderboard.slice(0, 3).map((p, i) => ({ 
+                    rank: i + 1, 
+                    name: p.entry_name || p.player_name || 'Unknown', 
+                    points: p.event_total || 0, 
+                    fplTeamId: p.entry 
+                }));
+                const seasonTop4 = fullSeasonLeaderboard.slice(0, 4).map((p, i) => ({ 
+                    rank: i + 1, 
+                    name: p.entry_name || p.player_name || 'Unknown', 
+                    totalPoints: p.total || 0, 
+                    fplTeamId: p.entry 
+                }));
+
+                renderGWLeaderboard(gwTop3);
+                renderSeasonLeaderboard(seasonTop4);
+                document.getElementById('gwViewMoreBtn').style.display = fullGWLeaderboard.length > 3 ? 'inline-flex' : 'none';
+                document.getElementById('seasonViewMoreBtn').style.display = fullSeasonLeaderboard.length > 4 ? 'inline-flex' : 'none';
+                calculatePrizePools(standings.length);
+                
+            } catch (error) {
+                console.log('FPL League load failed:', error.message);
+                showMockLeaderboard();
+            }
         }
 
-        async function fetchFPLLeaderboard() {
+        async function fetchFPLCurrentGameweek() {
             try {
-                const res = await fetch(`https://corsproxy.io/?https://fantasy.premierleague.com/api/leagues-classic/${CONFIG.FPL_LEAGUE_ID}/standings/`);
-                if (!res.ok) throw new Error('Proxy request failed');
-                const data = await res.json();
-
-                if (data && data.standings && data.standings.results) {
-                    const standings = data.standings.results;
-                    fullGWLeaderboard = [...standings].sort((a, b) => (b.event_total || 0) - (a.event_total || 0));
-                    fullSeasonLeaderboard = [...standings].sort((a, b) => (b.total || 0) - (a.total || 0));
-
-                    const gwTop3 = fullGWLeaderboard.slice(0, 3).map((p, i) => ({ rank: i + 1, name: p.entry_name || p.player_name || 'Unknown', points: p.event_total || 0, fplTeamId: p.entry }));
-                    const seasonTop4 = fullSeasonLeaderboard.slice(0, 4).map((p, i) => ({ rank: i + 1, name: p.entry_name || p.player_name || 'Unknown', totalPoints: p.total || 0, fplTeamId: p.entry }));
-
-                    renderGWLeaderboard(gwTop3);
-                    renderSeasonLeaderboard(seasonTop4);
-                    document.getElementById('gwViewMoreBtn').style.display = fullGWLeaderboard.length > 3 ? 'inline-flex' : 'none';
-                    document.getElementById('seasonViewMoreBtn').style.display = fullSeasonLeaderboard.length > 4 ? 'inline-flex' : 'none';
-                    calculatePrizePools(standings.length);
-                } else { showMockLeaderboard(); }
-            } catch(e) {
-                console.error('FPL fetch error:', e);
-                showMockLeaderboard();
+                const result = await api.getFPLCurrentGameweek();
+                if (result.success && result.gameweek) {
+                    currentFplGameweek = result.gameweek.id;
+                    document.getElementById('gwNumber').textContent = currentFplGameweek;
+                }
+            } catch (error) {
+                console.log('FPL gameweek fetch failed:', error.message);
             }
         }
 
@@ -1476,7 +1141,7 @@
         }
 
         // ============================================
-        // DEBT & UNSUSPEND - FIXED
+        // DEBT & UNSUSPEND
         // ============================================
         function checkDebtStatus() {
             if (user.missedGameweeks) user.missedGameweeks = [...new Set(user.missedGameweeks)];
@@ -1572,7 +1237,7 @@
         }
 
         // ============================================
-        // RENDER DEBT WITH WORKING PAY BUTTON
+        // RENDER DEBT
         // ============================================
         function renderDebtWithUnsuspend() {
             const container = document.getElementById('debtSummaryContainer');
@@ -1592,7 +1257,6 @@
 
             const isSuspended = user.suspended;
             
-            // Build debt breakdown items
             let breakdownItems = '';
             if (debt.gwDebt > 0) {
                 breakdownItems += `<div style="display:flex; justify-content:space-between; padding:2px 0; border-bottom:1px solid #f0f2f5;">
@@ -1634,7 +1298,7 @@
         }
 
         // ============================================
-        // FLEXIBLE CATCH-UP MODAL - FULLY WORKING
+        // CATCH-UP MODAL
         // ============================================
         function selectDebtType(type) {
             selectedDebtType = type;
@@ -1707,7 +1371,6 @@
             totalAmount.textContent = amount;
             detailsContainer.innerHTML = details;
             
-            // Update button text
             const btn = document.getElementById('catchUpPayBtn');
             const isSuspended = user.suspended;
             btn.innerHTML = `<i class="fas fa-check-circle"></i> Pay Ksh ${amount} ${isSuspended ? '& Unsuspend' : ''}`;
@@ -1720,13 +1383,11 @@
                 return;
             }
             
-            // Reset selection to 'all'
             selectedDebtType = 'all';
             document.querySelectorAll('.debt-option').forEach(el => el.classList.remove('selected'));
             const allOption = document.querySelector('.debt-option[data-type="all"]');
             if (allOption) allOption.classList.add('selected');
             
-            // Update amounts
             document.getElementById('totalAllAmount').textContent = `Ksh ${debt.total}`;
             document.getElementById('totalGWAmount').textContent = `Ksh ${debt.gwDebt}`;
             document.getElementById('totalMonthAmount').textContent = `Ksh ${debt.monthDebt}`;
@@ -1735,24 +1396,38 @@
             document.getElementById('catchUpModal').classList.add('show');
         }
 
-        function closeCatchUpModal() { 
+        function closeCatchUpModal() {
             document.getElementById('catchUpModal').classList.remove('show');
             document.getElementById('catchUpPhone').value = '';
         }
 
-        function processCatchUpPayment() {
-            const phone = document.getElementById('catchUpPhone').value;
-            if (!phone) { alert("Enter valid M-Pesa number"); return; }
+        async function processCatchUpPayment() {
+            const phone = document.getElementById('catchUpPhone').value.trim();
+            if (!phone.match(/^2547\d{8}$/)) {
+                alert('Enter valid M-Pesa number');
+                return;
+            }
             
             const debt = getCatchUpAmount();
             let amountToPay = 0;
+            let items = [];
             
             if (selectedDebtType === 'all') {
                 amountToPay = debt.total;
+                (user.missedGameweeks || []).forEach(gw => items.push({ type: 'gameweek', id: gw, amount: CONFIG.GW_ENTRY_FEE }));
+                (user.missedMonths || []).forEach(mk => {
+                    const m = CONFIG.SEASON_MONTHS.find(x => x.key === mk);
+                    if (m) items.push({ type: 'monthly', id: mk, amount: m.fee });
+                });
             } else if (selectedDebtType === 'gw') {
                 amountToPay = debt.gwDebt;
+                (user.missedGameweeks || []).forEach(gw => items.push({ type: 'gameweek', id: gw, amount: CONFIG.GW_ENTRY_FEE }));
             } else if (selectedDebtType === 'monthly') {
                 amountToPay = debt.monthDebt;
+                (user.missedMonths || []).forEach(mk => {
+                    const m = CONFIG.SEASON_MONTHS.find(x => x.key === mk);
+                    if (m) items.push({ type: 'monthly', id: mk, amount: m.fee });
+                });
             }
             
             if (amountToPay === 0) {
@@ -1760,221 +1435,31 @@
                 return;
             }
             
-            // Disable button during processing
             const btn = document.getElementById('catchUpPayBtn');
             btn.disabled = true;
             btn.innerHTML = '<span class="spinner"></span> Processing...';
             
-            setTimeout(() => {
-                // Pay selected debts
-                if (selectedDebtType === 'all' || selectedDebtType === 'gw') {
-                    (user.missedGameweeks || []).forEach(gw => {
-                        user.gameweekPaid[gw] = true;
-                    });
-                    user.missedGameweeks = [];
-                }
+            try {
+                const result = await api.initiatePayment({
+                    type: 'catchup',
+                    items,
+                    phone,
+                    amount: amountToPay
+                });
                 
-                if (selectedDebtType === 'all' || selectedDebtType === 'monthly') {
-                    (user.missedMonths || []).forEach(mk => {
-                        user.monthlyPaidMonths[mk] = true;
-                    });
-                    user.missedMonths = [];
-                }
-                
-                // Check if all debt is cleared
-                const remainingDebt = getCatchUpAmount();
-                if (remainingDebt.total === 0) {
-                    user.suspended = false;
-                    user.restricted = false;
-                    user._manualOverride = true;
-                }
-                
-                saveUser(); 
-                updateUI(); 
-                closeCatchUpModal();
-                
-                // Re-enable button
-                btn.disabled = false;
-                
-                if (remainingDebt.total === 0) {
-                    alert(`✅ Payment of Ksh ${amountToPay} successful! Your account has been unsuspended.`);
+                if (result.success) {
+                    alert('✅ M-Pesa prompt sent! Check your phone and enter PIN.');
+                    closeCatchUpModal();
                 } else {
-                    alert(`✅ Payment of Ksh ${amountToPay} successful! Remaining debt: Ksh ${remainingDebt.total}`);
+                    alert('❌ Payment failed: ' + (result.message || 'Unknown error'));
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fas fa-check-circle"></i> Pay Ksh ${amountToPay} ${user.suspended ? '& Unsuspend' : ''}`;
                 }
-            }, 2000);
-        }
-
-        // ============================================
-        // TIMERS
-        // ============================================
-        function getDeadline() {
-            if (adminSettings.gameweek.deadline) return new Date(adminSettings.gameweek.deadline);
-            const d = new Date(); d.setUTCHours(14,0,0,0);
-            const day = d.getUTCDay();
-            if (day === 6 && d.getTime() < Date.now()) d.setUTCDate(d.getUTCDate() + 7);
-            else if (day !== 6) d.setUTCDate(d.getUTCDate() + ((6 - day + 7) % 7));
-            return d;
-        }
-
-        function updateCountdowns() {
-            const now = new Date(); 
-            let deadline = getDeadline();
-            
-            // If admin has set a deadline, use it
-            if (adminSettingsFromAPI && adminSettingsFromAPI.deadline) {
-                deadline = new Date(adminSettingsFromAPI.deadline);
+            } catch (error) {
+                alert('❌ Payment error: ' + error.message);
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fas fa-check-circle"></i> Pay Ksh ${amountToPay} ${user.suspended ? '& Unsuspend' : ''}`;
             }
-            
-            let diff = deadline - now;
-            const isTimerActive = adminSettings.gameweek.isActive !== false;
-            const entriesOpen = adminSettings.gameweek.entriesOpen !== false;
-            
-            if (!isTimerActive || diff <= 0) {
-                document.getElementById("gwCountdown").innerHTML = "00d 00h 00m 00s";
-                document.getElementById("timerStatus").innerHTML = diff <= 0 ? "🔒 ENTRY CLOSED" : "⏸ TIMER PAUSED";
-                document.getElementById("payGWBtn").disabled = true;
-                document.getElementById("nextDeadlineTimer").innerHTML = "Closed";
-                if (diff <= 0 && isTimerActive && !user.gameweekPaid[adminSettings.gameweek.number]) { 
-                    addMissedGameweek(adminSettings.gameweek.number); 
-                    updateUI(); 
-                }
-                return;
-            }
-            const days = Math.floor(diff / (1000*60*60*24));
-            const hours = Math.floor((diff / (1000*60*60)) % 24);
-            const minutes = Math.floor((diff / (1000*60)) % 60);
-            const seconds = Math.floor((diff / 1000) % 60);
-            document.getElementById("gwCountdown").innerHTML = `${days}d ${hours}h ${minutes}m ${seconds}s`;
-            document.getElementById("nextDeadlineTimer").innerHTML = `${days}d ${hours}h`;
-            document.getElementById("timerStatus").innerHTML = "⏳ ENTRY OPEN";
-            const canPay = entriesOpen && !user.suspended && canPayGameweek() && !user.gameweekPaid[adminSettings.gameweek.number];
-            document.getElementById("payGWBtn").disabled = !canPay;
-        }
-
-        function updateMonthlyTimer() {
-            let deadline; const now = new Date();
-            if (adminSettings.monthly.deadline) deadline = new Date(adminSettings.monthly.deadline);
-            else { deadline = new Date(); deadline.setDate(deadline.getDate() + 30); }
-            
-            // If admin has set a monthly deadline, use it
-            if (adminSettingsFromAPI && adminSettingsFromAPI.monthlyDeadline) {
-                deadline = new Date(adminSettingsFromAPI.monthlyDeadline);
-            }
-            
-            let diff = deadline - now; if (diff < 0) diff = 0;
-            document.getElementById("monthCountdown").innerHTML = `${Math.floor(diff / (1000*60*60*24))}d ${Math.floor((diff / (1000*60*60)) % 24)}h`;
-            
-            const currentMonth = adminSettings.monthly.currentMonth || 'august';
-            if (diff <= 0 && !user.monthlyPaidMonths[currentMonth] && !user.vipActive) { 
-                addMissedMonth(currentMonth); 
-                updateUI(); 
-            }
-        }
-
-        // ============================================
-        // UI UPDATES
-        // ============================================
-        function updateUI() {
-            document.getElementById('displayUsername').innerText = user.name || user.username || 'Member';
-            document.getElementById('gwNumber').innerText = adminSettings.gameweek.number || currentFplGameweek || 1;
-            
-            const badge = document.getElementById('userStatusBadge');
-            if (user.suspended) { badge.innerText = "SUSPENDED"; badge.className = "status-suspended"; }
-            else if (user.restricted) { badge.innerText = "Restricted"; badge.className = "status-restricted"; }
-            else if (user.vipActive) { badge.innerText = "VIP Active"; badge.className = "status-vip"; }
-            else { badge.innerText = "Active"; badge.className = "status-active"; }
-
-            const gwPaid = user.gameweekPaid[adminSettings.gameweek.number] || false;
-            document.getElementById('gwPaymentStatus').innerHTML = gwPaid ? "✅ Paid" : "⏳ Not paid";
-            
-            const gwStatus = document.getElementById('debtGW');
-            gwStatus.innerText = gwPaid ? "✅ Paid" : "❌ Not paid";
-            gwStatus.className = `value ${gwPaid ? 'paid' : 'unpaid'}`;
-
-            const currentMonth = adminSettings.monthly.currentMonth || 'august';
-            const monthPaid = user.monthlyPaidMonths[currentMonth] || user.vipActive;
-            document.getElementById('monthStatus').innerHTML = monthPaid ? "✅ Paid" : "⚠️ Unpaid";
-            document.getElementById('monthStatus').className = monthPaid ? "status-active" : "status-restricted";
-            
-            const monthDebtStatus = document.getElementById('monthDebtStatus');
-            monthDebtStatus.innerText = monthPaid ? "✅ Paid" : "❌ Unpaid";
-            monthDebtStatus.className = `value ${monthPaid ? 'paid' : 'unpaid'}`;
-            
-            const monthInfo = CONFIG.SEASON_MONTHS.find(m => m.key === currentMonth);
-            document.getElementById('currentMonthFee').innerText = monthInfo ? `Ksh ${monthInfo.fee}` : 'Ksh 100';
-
-            const gwCount = (user.missedGameweeks || []).length;
-            const gwCountEl = document.getElementById('missedGWCount');
-            gwCountEl.innerText = `${gwCount} week(s)`;
-            gwCountEl.className = `value ${gwCount > 0 ? 'unpaid' : 'paid'}`;
-            
-            const monthCount = (user.missedMonths || []).length;
-            const monthCountEl = document.getElementById('missedMonths');
-            monthCountEl.innerText = monthCount > 0 ? `${monthCount} month(s)` : 'None';
-            monthCountEl.className = `value ${monthCount > 0 ? 'unpaid' : 'paid'}`;
-
-            const debt = getCatchUpAmount();
-
-            document.getElementById('restrictionMsgGW').style.display = user.restricted && !user.suspended ? 'block' : 'none';
-            document.getElementById('suspensionMsgGW').style.display = user.suspended ? 'block' : 'none';
-            document.getElementById('monthlyRestrictWarning').style.display = (user.restricted && !user.suspended && !monthPaid) ? 'block' : 'none';
-            document.getElementById('monthlySuspensionWarning').style.display = user.suspended ? 'block' : 'none';
-
-            if (debt.total > 0) { 
-                document.getElementById('debtInfoMsg').style.display = 'block'; 
-                document.getElementById('debtInfoMsg').innerHTML = `💰 You owe <strong>Ksh ${debt.total}</strong> in catch-up payments.`;
-                document.getElementById('debtInfoMsg2').style.display = 'block'; 
-                document.getElementById('debtInfoMsg2').innerHTML = `💰 Total owed: <strong>Ksh ${debt.total}</strong>`;
-            } else { 
-                document.getElementById('debtInfoMsg').style.display = 'none'; 
-                document.getElementById('debtInfoMsg2').style.display = 'none'; 
-            }
-
-            renderDebtList();
-            renderDebtWithUnsuspend();
-            renderMonthTracker();
-            
-            if (user.vipActive) { 
-                document.getElementById('vipActiveMsg').innerHTML = "⭐ VIP Season Pass active — all months covered."; 
-                document.getElementById('upgradeVipBtn').style.display = 'none'; 
-            } else { 
-                document.getElementById('vipActiveMsg').innerHTML = ""; 
-                document.getElementById('upgradeVipBtn').style.display = 'inline-flex'; 
-            }
-        }
-
-        function renderDebtList() {
-            const container = document.getElementById('debtList');
-            let html = '';
-            
-            const gwDebt = (user.missedGameweeks || []).slice(0, 10);
-            if (gwDebt.length > 0) {
-                html += '<div style="font-weight:600;font-size:0.6rem;margin-bottom:2px;">📋 Missed GWs:</div>';
-                gwDebt.forEach(gw => { 
-                    html += `<div class="debt-item">GW ${gw} <span>Ksh ${CONFIG.GW_ENTRY_FEE}</span></div>`; 
-                });
-                if ((user.missedGameweeks || []).length > 10) {
-                    html += `<div style="font-size:0.55rem;color:#999;text-align:right;">+ ${(user.missedGameweeks || []).length - 10} more</div>`;
-                }
-            }
-            
-            const monthDebt = (user.missedMonths || []).slice(0, 5);
-            if (monthDebt.length > 0) {
-                if (html) html += '<div style="margin-top:4px;"></div>';
-                html += '<div style="font-weight:600;font-size:0.6rem;margin-bottom:2px;">📋 Missed Months:</div>';
-                monthDebt.forEach(mk => { 
-                    const m = CONFIG.SEASON_MONTHS.find(x => x.key === mk); 
-                    html += `<div class="debt-item">${m ? m.name : mk} <span>Ksh ${m ? m.fee : 100}</span></div>`;
-                });
-                if ((user.missedMonths || []).length > 5) {
-                    html += `<div style="font-size:0.55rem;color:#999;text-align:right;">+ ${(user.missedMonths || []).length - 5} more</div>`;
-                }
-            }
-            
-            if (!html) {
-                html = '<div style="color:#16a34a;font-size:0.7rem;text-align:center;padding:4px;">✅ No outstanding debt</div>';
-            }
-            container.innerHTML = html;
         }
 
         // ============================================
@@ -1997,32 +1482,149 @@
             return m ? m.fee : 100;
         }
 
-        function processPayment() {
-            const phone = document.getElementById('phoneNumber').value;
-            if (!phone || phone.length < 9) { alert("Enter valid M-Pesa number"); return; }
+        async function processPayment() {
+            const phone = document.getElementById('phoneNumber').value.trim();
+            if (!phone.match(/^2547\d{8}$/)) {
+                alert('Enter valid M-Pesa number: 2547XXXXXXXX');
+                return;
+            }
             
-            setTimeout(() => {
+            try {
+                let result;
                 if (paymentType === 'gameweek') {
-                    user.gameweekPaid[adminSettings.gameweek.number] = true;
+                    result = await api.initiatePayment({
+                        type: 'gameweek',
+                        gameweek: adminSettings.gameweek.number,
+                        phone,
+                        amount: CONFIG.GW_ENTRY_FEE
+                    });
                 } else if (paymentType === 'monthly') {
-                    const month = adminSettings.monthly.currentMonth || 'august';
-                    user.monthlyPaidMonths[month] = true;
-                    user.missedMonths = (user.missedMonths || []).filter(m => m !== month);
+                    result = await api.initiatePayment({
+                        type: 'monthly',
+                        month: adminSettings.monthly.currentMonth,
+                        phone,
+                        amount: getCurrentMonthFee()
+                    });
                 } else if (paymentType === 'vip') {
-                    user.vipActive = true;
-                    CONFIG.SEASON_MONTHS.forEach(m => user.monthlyPaidMonths[m.key] = true);
-                    user.missedMonths = [];
+                    result = await api.initiatePayment({
+                        type: 'vip',
+                        phone,
+                        amount: CONFIG.VIP_FEE
+                    });
                 }
                 
-                if ((user.missedGameweeks || []).length === 0 && (user.missedMonths || []).length === 0) {
-                    user.restricted = false;
-                    user.suspended = false;
+                if (result.success) {
+                    alert('✅ M-Pesa prompt sent! Check your phone and enter PIN.');
+                    closePaymentModal();
+                } else {
+                    alert('❌ Payment failed: ' + (result.message || 'Unknown error'));
                 }
-                saveUser(); 
-                updateUI(); 
-                closePaymentModal();
-                alert("✅ Payment successful!");
-            }, 2000);
+            } catch (error) {
+                alert('❌ Payment error: ' + error.message);
+            }
+        }
+
+        // ============================================
+        // TIMERS
+        // ============================================
+        function getDeadline() {
+            if (adminSettings.gameweek.deadline) return new Date(adminSettings.gameweek.deadline);
+            const d = new Date();
+            d.setUTCHours(14, 0, 0, 0);
+            const day = d.getUTCDay();
+            if (day === 6 && d.getTime() < Date.now()) d.setUTCDate(d.getUTCDate() + 7);
+            else if (day !== 6) d.setUTCDate(d.getUTCDate() + ((6 - day + 7) % 7));
+            return d;
+        }
+
+        function updateCountdowns() {
+            const now = new Date();
+            let deadline = getDeadline();
+
+            if (adminSettingsFromAPI && adminSettingsFromAPI.deadline) {
+                deadline = new Date(adminSettingsFromAPI.deadline);
+            }
+
+            let diff = deadline - now;
+            const isTimerActive = adminSettings.gameweek.isActive !== false;
+            const entriesOpen = adminSettings.gameweek.entriesOpen !== false;
+
+            if (!isTimerActive || diff <= 0) {
+                document.getElementById("gwCountdown").innerHTML = "00d 00h 00m 00s";
+                document.getElementById("timerStatus").innerHTML = diff <= 0 ? "🔒 ENTRY CLOSED" : "⏸ TIMER PAUSED";
+                document.getElementById("payGWBtn").disabled = true;
+                document.getElementById("nextDeadlineTimer").innerHTML = "Closed";
+                if (diff <= 0 && isTimerActive && !user.gameweekPaid[adminSettings.gameweek.number]) {
+                    addMissedGameweek(adminSettings.gameweek.number);
+                    updateUI();
+                }
+                return;
+            }
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+            const minutes = Math.floor((diff / (1000 * 60)) % 60);
+            const seconds = Math.floor((diff / 1000) % 60);
+            document.getElementById("gwCountdown").innerHTML = `${days}d ${hours}h ${minutes}m ${seconds}s`;
+            document.getElementById("nextDeadlineTimer").innerHTML = `${days}d ${hours}h`;
+            document.getElementById("timerStatus").innerHTML = "⏳ ENTRY OPEN";
+            const canPay = entriesOpen && !user.suspended && canPayGameweek() && !user.gameweekPaid[adminSettings.gameweek.number];
+            document.getElementById("payGWBtn").disabled = !canPay;
+        }
+
+        function updateMonthlyTimer() {
+            let deadline;
+            const now = new Date();
+            if (adminSettings.monthly.deadline) deadline = new Date(adminSettings.monthly.deadline);
+            else { deadline = new Date();
+                deadline.setDate(deadline.getDate() + 30); }
+
+            if (adminSettingsFromAPI && adminSettingsFromAPI.monthlyDeadline) {
+                deadline = new Date(adminSettingsFromAPI.monthlyDeadline);
+            }
+
+            let diff = deadline - now;
+            if (diff < 0) diff = 0;
+            document.getElementById("monthCountdown").innerHTML = `${Math.floor(diff / (1000 * 60 * 60 * 24))}d ${Math.floor((diff / (1000 * 60 * 60)) % 24)}h`;
+
+            const currentMonth = adminSettings.monthly.currentMonth || 'august';
+            if (diff <= 0 && !user.monthlyPaidMonths[currentMonth] && !user.vipActive) {
+                addMissedMonth(currentMonth);
+                updateUI();
+            }
+        }
+
+        // ============================================
+        // START DASHBOARD
+        // ============================================
+        function startDashboard() {
+            calculatePrizePools();
+            updateUI();
+            updateCountdowns();
+            updateMonthlyTimer();
+            fetchFPLCurrentGameweek();
+            loadFPLLeague();
+            checkDebtStatus();
+            countdownInterval = setInterval(updateCountdowns, 1000);
+            monthlyInterval = setInterval(updateMonthlyTimer, 60000);
+            syncInterval = setInterval(syncWithAdmin, 2000);
+            fplInterval = setInterval(loadFPLLeague, 300000);
+        }
+
+        function stopDashboardTimers() {
+            if (countdownInterval) clearInterval(countdownInterval);
+            if (monthlyInterval) clearInterval(monthlyInterval);
+            if (syncInterval) clearInterval(syncInterval);
+            if (fplInterval) clearInterval(fplInterval);
+        }
+
+        function loadAdminSettings() {
+            const saved = localStorage.getItem('adminSettings');
+            if (saved) adminSettings = JSON.parse(saved);
+        }
+
+        function loadChallenges() {
+            const saved = localStorage.getItem('challenges');
+            if (saved) { challenges = JSON.parse(saved); checkForPendingChallenges(); updateActiveChallenges(); }
         }
 
         // ============================================
@@ -2081,7 +1683,6 @@
         // ADMIN SYNC
         // ============================================
         function syncWithAdmin() {
-            // Only sync if we have a valid token
             if (api.isLoggedIn()) {
                 syncAdminSettings();
             }
@@ -2093,8 +1694,114 @@
         }
 
         function updateFromAdminSettings() {
-            // This is now handled by applyAdminSettings()
-            // Keep for backward compatibility
+            // Handled by applyAdminSettings()
+        }
+
+        // ============================================
+        // UI UPDATES
+        // ============================================
+        function updateUI() {
+            document.getElementById('displayUsername').innerText = user.name || user.username || 'Member';
+            document.getElementById('gwNumber').innerText = adminSettings.gameweek.number || currentFplGameweek || 1;
+
+            const badge = document.getElementById('userStatusBadge');
+            if (user.suspended) { badge.innerText = "SUSPENDED";
+                badge.className = "status-suspended"; } else if (user.restricted) { badge.innerText = "Restricted";
+                badge.className = "status-restricted"; } else if (user.vipActive) { badge.innerText = "VIP Active";
+                badge.className = "status-vip"; } else { badge.innerText = "Active";
+                badge.className = "status-active"; }
+
+            const gwPaid = user.gameweekPaid[adminSettings.gameweek.number] || false;
+            document.getElementById('gwPaymentStatus').innerHTML = gwPaid ? "✅ Paid" : "⏳ Not paid";
+
+            const gwStatus = document.getElementById('debtGW');
+            gwStatus.innerText = gwPaid ? "✅ Paid" : "❌ Not paid";
+            gwStatus.className = `value ${gwPaid ? 'paid' : 'unpaid'}`;
+
+            const currentMonth = adminSettings.monthly.currentMonth || 'august';
+            const monthPaid = user.monthlyPaidMonths[currentMonth] || user.vipActive;
+            document.getElementById('monthStatus').innerHTML = monthPaid ? "✅ Paid" : "⚠️ Unpaid";
+            document.getElementById('monthStatus').className = monthPaid ? "status-active" : "status-restricted";
+
+            const monthDebtStatus = document.getElementById('monthDebtStatus');
+            monthDebtStatus.innerText = monthPaid ? "✅ Paid" : "❌ Unpaid";
+            monthDebtStatus.className = `value ${monthPaid ? 'paid' : 'unpaid'}`;
+
+            const monthInfo = CONFIG.SEASON_MONTHS.find(m => m.key === currentMonth);
+            document.getElementById('currentMonthFee').innerText = monthInfo ? `Ksh ${monthInfo.fee}` : 'Ksh 100';
+
+            const gwCount = (user.missedGameweeks || []).length;
+            const gwCountEl = document.getElementById('missedGWCount');
+            gwCountEl.innerText = `${gwCount} week(s)`;
+            gwCountEl.className = `value ${gwCount > 0 ? 'unpaid' : 'paid'}`;
+
+            const monthCount = (user.missedMonths || []).length;
+            const monthCountEl = document.getElementById('missedMonths');
+            monthCountEl.innerText = monthCount > 0 ? `${monthCount} month(s)` : 'None';
+            monthCountEl.className = `value ${monthCount > 0 ? 'unpaid' : 'paid'}`;
+
+            const debt = getCatchUpAmount();
+
+            document.getElementById('restrictionMsgGW').style.display = user.restricted && !user.suspended ? 'block' : 'none';
+            document.getElementById('suspensionMsgGW').style.display = user.suspended ? 'block' : 'none';
+            document.getElementById('monthlyRestrictWarning').style.display = (user.restricted && !user.suspended && !monthPaid) ? 'block' : 'none';
+            document.getElementById('monthlySuspensionWarning').style.display = user.suspended ? 'block' : 'none';
+
+            if (debt.total > 0) {
+                document.getElementById('debtInfoMsg').style.display = 'block';
+                document.getElementById('debtInfoMsg').innerHTML = `💰 You owe <strong>Ksh ${debt.total}</strong> in catch-up payments.`;
+                document.getElementById('debtInfoMsg2').style.display = 'block';
+                document.getElementById('debtInfoMsg2').innerHTML = `💰 Total owed: <strong>Ksh ${debt.total}</strong>`;
+            } else {
+                document.getElementById('debtInfoMsg').style.display = 'none';
+                document.getElementById('debtInfoMsg2').style.display = 'none';
+            }
+
+            renderDebtList();
+            renderDebtWithUnsuspend();
+            renderMonthTracker();
+
+            if (user.vipActive) {
+                document.getElementById('vipActiveMsg').innerHTML = "⭐ VIP Season Pass active — all months covered.";
+                document.getElementById('upgradeVipBtn').style.display = 'none';
+            } else {
+                document.getElementById('vipActiveMsg').innerHTML = "";
+                document.getElementById('upgradeVipBtn').style.display = 'inline-flex';
+            }
+        }
+
+        function renderDebtList() {
+            const container = document.getElementById('debtList');
+            let html = '';
+
+            const gwDebt = (user.missedGameweeks || []).slice(0, 10);
+            if (gwDebt.length > 0) {
+                html += '<div style="font-weight:600;font-size:0.6rem;margin-bottom:2px;">📋 Missed GWs:</div>';
+                gwDebt.forEach(gw => {
+                    html += `<div class="debt-item">GW ${gw} <span>Ksh ${CONFIG.GW_ENTRY_FEE}</span></div>`;
+                });
+                if ((user.missedGameweeks || []).length > 10) {
+                    html += `<div style="font-size:0.55rem;color:#999;text-align:right;">+ ${(user.missedGameweeks || []).length - 10} more</div>`;
+                }
+            }
+
+            const monthDebt = (user.missedMonths || []).slice(0, 5);
+            if (monthDebt.length > 0) {
+                if (html) html += '<div style="margin-top:4px;"></div>';
+                html += '<div style="font-weight:600;font-size:0.6rem;margin-bottom:2px;">📋 Missed Months:</div>';
+                monthDebt.forEach(mk => {
+                    const m = CONFIG.SEASON_MONTHS.find(x => x.key === mk);
+                    html += `<div class="debt-item">${m ? m.name : mk} <span>Ksh ${m ? m.fee : 100}</span></div>`;
+                });
+                if ((user.missedMonths || []).length > 5) {
+                    html += `<div style="font-size:0.55rem;color:#999;text-align:right;">+ ${(user.missedMonths || []).length - 5} more</div>`;
+                }
+            }
+
+            if (!html) {
+                html = '<div style="color:#16a34a;font-size:0.7rem;text-align:center;padding:4px;">✅ No outstanding debt</div>';
+            }
+            container.innerHTML = html;
         }
 
         // ============================================
@@ -2112,18 +1819,12 @@
             modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('show'); });
         });
 
-        document.querySelectorAll('#loginPanel input').forEach(input => {
-            input.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleLogin(); });
-        });
-        document.querySelectorAll('#registerPanel input').forEach(input => {
-            input.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleRegister(); });
-        });
-
         // ============================================
         // START
         // ============================================
         init();
         console.log('🏆 Elite FPL Dashboard loaded!');
+        console.log('📊 FPL League ID:', CONFIG.FPL_LEAGUE_ID);
     </script>
 </body>
-</html> 
+</html>

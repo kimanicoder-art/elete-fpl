@@ -9,6 +9,22 @@ const FPL_API = 'https://fantasy.premierleague.com/api';
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; EliteFPL/1.0)' };
 const TIMEOUT = 10000;
 
+// ✅ In-memory cache (5 minutes)
+const cache = new Map();
+const CACHE_TTL = 5 * 60 * 1000;
+
+function getCached(key) {
+    if (cache.has(key)) {
+        const { data, time } = cache.get(key);
+        if (Date.now() - time < CACHE_TTL) return data;
+    }
+    return null;
+}
+
+function setCached(key, data) {
+    cache.set(key, { data, time: Date.now() });
+}
+
 // Helper function for API calls
 const fetchFPL = async (endpoint) => {
   try {
@@ -53,29 +69,45 @@ router.get('/current-gameweek', async (req, res) => {
 
 // ============================================
 // 2. GET USER SUMMARY (FPL TEAM DATA)
+// Used by register.html for auto-fill verification
 // ============================================
 router.get('/user-summary/:teamId', async (req, res) => {
   try {
     const { teamId } = req.params;
+    const cacheKey = `fpl-user-${teamId}`;
+    
+    // Check cache
+    const cached = getCached(cacheKey);
+    if (cached) return res.json({ success: true, data: cached });
+
     const data = await fetchFPL(`/entry/${teamId}/`);
 
-    res.json({
-      success: true,
-      summary: {
-        overallPoints: data.summary_overall_points || 0,
-        overallRank: data.summary_overall_rank || 0,
-        gameweekPoints: data.summary_event_points || 0,
-        teamValue: (data.team_value || 0) / 10,
-        bank: (data.bank || 0) / 10,
-        transfers: data.total_transfers || 0
-      }
-    });
+    if (!data || !data.name) {
+      return res.status(404).json({ success: false, message: 'FPL team not found' });
+    }
+
+    const result = {
+      id: data.id,
+      name: data.name,
+      player_first_name: data.player_first_name,
+      player_last_name: data.player_last_name,
+      manager_name: `${data.player_first_name || ''} ${data.player_last_name || ''}`.trim(),
+      overallPoints: data.summary_overall_points || 0,
+      overallRank: data.summary_overall_rank || 0,
+      gameweekPoints: data.summary_event_points || 0,
+      teamValue: (data.team_value || 0) / 10,
+      bank: (data.bank || 0) / 10,
+      transfers: data.total_transfers || 0
+    };
+
+    // Cache it
+    setCached(cacheKey, result);
+
+    res.json({ success: true, data: result });
+
   } catch (error) {
-    console.error('User summary error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to fetch user summary'
-    });
+    console.error('User summary error:', error.message);
+    res.status(500).json({ success: false, message: 'Failed to verify FPL team' });
   }
 });
 
@@ -84,7 +116,7 @@ router.get('/user-summary/:teamId', async (req, res) => {
 // ============================================
 router.get('/leaderboard', async (req, res) => {
   try {
-    const leagueId = req.query.leagueId || 1200858;
+    const leagueId = req.query.leagueId || 632579;  // ✅ FIXED: was 1200858
     const page = req.query.page || 1;
     
     const data = await fetchFPL(`/leagues-classic/${leagueId}/standings/?page=${page}`);
@@ -97,32 +129,24 @@ router.get('/leaderboard', async (req, res) => {
     }
 
     const standings = data.standings.results || [];
-    const top3 = standings.slice(0, 3);
-    const top4 = standings.slice(0, 4);
 
     res.json({
       success: true,
       leagueId,
+      league: data.league || { name: 'Elite FPL League' },
       totalTeams: data.standings.total || standings.length,
       standings: standings.map((p, index) => ({
         rank: index + 1,
+        entry: p.entry,
         teamId: p.entry,
         teamName: p.entry_name || p.player_name || 'Unknown',
         playerName: p.player_name || 'Unknown',
+        entry_name: p.entry_name,
         totalPoints: p.total || 0,
         gameweekPoints: p.event_total || 0,
+        event_total: p.event_total || 0,
+        total: p.total || 0,
         rankChange: p.rank_sort || 0
-      })),
-      top3: top3.map((p, index) => ({
-        rank: index + 1,
-        teamName: p.entry_name || p.player_name || 'Unknown',
-        totalPoints: p.total || 0,
-        gameweekPoints: p.event_total || 0
-      })),
-      top4: top4.map((p, index) => ({
-        rank: index + 1,
-        teamName: p.entry_name || p.player_name || 'Unknown',
-        totalPoints: p.total || 0
       }))
     });
   } catch (error) {
@@ -363,11 +387,11 @@ router.get('/team-stats/:teamId', async (req, res) => {
 });
 
 // ============================================
-// 10. SYNC FPL DATA (for leaderboard updates)
+// 10. SYNC FPL DATA
 // ============================================
 router.post('/sync', async (req, res) => {
   try {
-    const leagueId = req.body.leagueId || 1200858;
+    const leagueId = req.body.leagueId || 632579;  // ✅ FIXED: was 1200858
     const data = await fetchFPL(`/leagues-classic/${leagueId}/standings/`);
     
     const standings = data.standings?.results || [];

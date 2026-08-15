@@ -1,27 +1,48 @@
 const mongoose = require('mongoose');
 
 const userSchema = new mongoose.Schema({
-  username: { type: String, required: true, unique: true },
-  surname: { type: String, required: true },
-  fplTeamName: { type: String, required: true },
-  fplTeamId: { type: Number, required: true },
-  phoneNumber: { type: String, required: true },
-  email: { type: String },
-  password: { type: String, required: true },
-  role: { type: String, enum: ['user', 'admin'], default: 'user' },
-  membershipType: { type: String, enum: ['standard', 'vip'], default: 'standard' },
-  suspended: { type: Boolean, default: false },
-  restricted: { type: Boolean, default: false },
-  gameweekPayments: { type: Map, of: Boolean, default: {} },
-  monthlyPayments: { type: Map, of: Boolean, default: {} },
-  missedGameweeks: [{ type: Number }],
-  missedMonths: [{ type: String }],
-  fplData: {
-    totalPoints: Number,
-    overallRank: Number,
-    gameweekPoints: Number
-  },
-  joinedAt: { type: Date, default: Date.now }
-}, { timestamps: true });
+    // Personal Info
+    firstName: { type: String, required: true },
+    lastName: { type: String, required: true },
+    email: { type: String, required: true, unique: true },
+    phoneNumber: { type: String, required: true },
+    passwordHash: { type: String, required: true },
+
+    // FPL Info
+    fplTeamId: { type: Number, required: true, unique: true },
+    fplTeamName: { type: String, required: true },
+    managerName: { type: String },
+
+    // Account Status
+    isEmailVerified: { type: Boolean, default: false },
+    verificationToken: { type: String },
+    verificationTokenExpiry: { type: Date },
+
+    // OTP for login
+    otpHash: { type: String },
+    otpExpiry: { type: Date },
+    otpUsed: { type: Boolean, default: false },
+
+    // Reset password OTP (separate from login)
+    resetOtpHash: { type: String, default: null },
+    resetOtpExpiry: { type: Date, default: null },
+
+
+    // Admin
+    isAdmin: { type: Boolean, default: false },
+
+    // Payments (for later)
+    monthlyPayments: { type: Map, of: Object, default: {} },
+    gameweekPayments: { type: Map, of: Object, default: {} },
+    missedGameweeks: { type: [Number], default: [] },
+    missedMonths: { type: [String], default: [] },
+    restricted: { type: Boolean, default: false },
+    suspended: { type: Boolean, default: false },
+    vipActive: { type: Boolean, default: false },
+
+    // Timestamps
+    createdAt: { type: Date, default: Date.now },
+    updatedAt: { type: Date, default: Date.now }
+});
 
 module.exports = mongoose.model('User', userSchema);

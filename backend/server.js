@@ -9,6 +9,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Serve frontend static files
+// Assumes: backend/ and frontend/ are sibling folders
 app.use(express.static(path.join(__dirname, '../frontend')));
 
 const connectDB = async () => {
@@ -23,6 +25,7 @@ const connectDB = async () => {
 
 connectDB();
 
+// API Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/payments', require('./routes/payments'));
@@ -32,24 +35,26 @@ app.use('/api/challenges', require('./routes/challenges'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/fpl', require('./routes/fpl'));
 
+// Health check
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'Elite FPL API is running' });
 });
 
+// 404 for unknown API routes
 app.use('/api/*', (req, res) => {
   res.status(404).json({ success: false, message: 'API endpoint not found' });
 });
 
+// Global error handler
 app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(500).json({ success: false, message: err.message || 'Server error' });
 });
 
-module.exports = app;
+// ✅ FIXED: Always listen (works on Render AND locally)
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
+});
 
-if (process.env.NODE_ENV !== 'production') {
-  const PORT = process.env.PORT || 5000;
-  app.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT}`);
-  });
-}
+module.exports = app;

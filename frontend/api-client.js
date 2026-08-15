@@ -5,11 +5,9 @@
 // DETECT BASE URL (Local vs Production)
 // ============================================
 const getBaseURL = () => {
-  // If running on Vercel or production, use the same domain
   if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
     return window.location.origin + '/api';
   }
-  // Local development
   return 'http://localhost:5000/api';
 };
 
@@ -23,7 +21,6 @@ class EliteFPLAPI {
         this.token = localStorage.getItem('elite_fpl_token');
     }
 
-    // Helper: make authenticated requests
     async request(endpoint, options = {}) {
         const url = `${API_BASE_URL}${endpoint}`;
 
@@ -43,6 +40,13 @@ class EliteFPLAPI {
             const response = await fetch(url, config);
             const data = await response.json();
 
+            // Handle 401 - token expired/invalid
+            if (response.status === 401) {
+                this.token = null;
+                localStorage.removeItem('elite_fpl_token');
+                localStorage.removeItem('elite_fpl_user');
+            }
+
             if (!response.ok) {
                 throw new Error(data.message || 'Request failed');
             }
@@ -57,28 +61,87 @@ class EliteFPLAPI {
     // ============================================
     // AUTH ENDPOINTS
     // ============================================
+    
     async register(userData) {
-        const data = await this.request('/auth/register', {
+        return this.request('/auth/register', {
             method: 'POST',
             body: userData
         });
-        if (data.token) {
+    }
+
+    async login(email, password) {
+        return this.request('/auth/login', {
+            method: 'POST',
+            body: { email, password }
+        });
+    }
+
+    async verifyOTP(userId, otp) {
+        const data = await this.request('/auth/verify-otp', {
+            method: 'POST',
+            body: { userId, otp }
+        });
+        
+        if (data.success && data.token) {
             this.token = data.token;
             localStorage.setItem('elite_fpl_token', data.token);
+            localStorage.setItem('elite_fpl_user', JSON.stringify(data.user));
         }
         return data;
     }
 
-    async login(username, password) {
-        const data = await this.request('/auth/login', {
+    async resendOTP(userId) {
+        return this.request('/auth/resend-otp', {
             method: 'POST',
-            body: { username, password }
+            body: { userId }
         });
-        if (data.token) {
-            this.token = data.token;
-            localStorage.setItem('elite_fpl_token', data.token);
+    }
+
+    // ✅ NEW: Forgot password - sends reset code to email
+    async forgotPassword(email) {
+        return this.request('/auth/forgot-password', {
+            method: 'POST',
+            body: { email }
+        });
+    }
+
+    // ✅ NEW: Reset password with code
+    async resetPassword(email, otp, newPassword) {
+        return this.request('/auth/reset-password', {
+            method: 'POST',
+            body: { email, otp, newPassword }
+        });
+    }
+
+    // ✅ UPDATED: Try API first, fallback to localStorage
+    async getCurrentUser() {
+        try {
+            const user = await this.getProfile();
+            if (user && user.success) {
+                localStorage.setItem('elite_fpl_user', JSON.stringify(user.user));
+                return user.user;
+            }
+        } catch (e) {
+            // API failed, fallback to localStorage
         }
-        return data;
+        
+        try {
+            return JSON.parse(localStorage.getItem('elite_fpl_user'));
+        } catch {
+            return null;
+        }
+    }
+
+    // ✅ NEW: Get full profile from API (for index.html init)
+    async getProfile() {
+        return this.request('/auth/me');
+    }
+
+    logout() {
+        this.token = null;
+        localStorage.removeItem('elite_fpl_token');
+        localStorage.removeItem('elite_fpl_user');
+        localStorage.removeItem('elite_fpl_role');
     }
 
     async adminLogin(username, password) {
@@ -96,12 +159,6 @@ class EliteFPLAPI {
 
     async getMe() {
         return this.request('/auth/me');
-    }
-
-    logout() {
-        this.token = null;
-        localStorage.removeItem('elite_fpl_token');
-        localStorage.removeItem('elite_fpl_role');
     }
 
     isAdmin() {
@@ -138,6 +195,15 @@ class EliteFPLAPI {
     // ============================================
     // PAYMENT ENDPOINTS
     // ============================================
+    
+    // ✅ NEW: Generic M-Pesa STK push (used by payment modal)
+    async initiatePayment(data) {
+        return this.request('/payments/mpesa', {
+            method: 'POST',
+            body: data
+        });
+    }
+
     async payGameweek(gameweek) {
         return this.request('/payments/gameweek', {
             method: 'POST',
@@ -235,7 +301,7 @@ class EliteFPLAPI {
     }
 
     // ============================================
-    // SETTINGS ENDPOINTS (ADDED)
+    // SETTINGS ENDPOINTS
     // ============================================
     async getSettings() {
         return this.request('/admin/settings');
@@ -262,9 +328,6 @@ class EliteFPLAPI {
         }
     }
 
-    // ============================================
-    // ADMIN - EXISTING ENDPOINTS
-    // ============================================
     async updateAdminSettings(settings) {
         return this.request('/admin/settings', {
             method: 'PUT',
@@ -322,7 +385,8 @@ class EliteFPLAPI {
         return this.request(`/fpl/user-summary/${fplTeamId}`);
     }
 
-    async getFPLLeaderboard(leagueId = 1200858) {
+    // ✅ FIXED: Default league ID changed from 1200858 to 632579
+    async getFPLLeaderboard(leagueId = 632579) {
         return this.request(`/fpl/leaderboard?leagueId=${leagueId}`);
     }
 
@@ -350,7 +414,7 @@ class EliteFPLAPI {
         return this.request(`/fpl/team-stats/${teamId}`);
     }
 
-    async syncFPLData(leagueId = 1200858) {
+    async syncFPLData(leagueId = 632579) {
         return this.request('/fpl/sync', {
             method: 'POST',
             body: { leagueId }
@@ -358,10 +422,7 @@ class EliteFPLAPI {
     }
 }
 
-// Create global instance
 const api = new EliteFPLAPI();
-
-// Make available globally
 window.api = api;
 window.API_BASE_URL = API_BASE_URL;
 
