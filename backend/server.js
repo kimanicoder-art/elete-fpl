@@ -10,7 +10,6 @@ app.use(cors());
 app.use(express.json());
 
 // Serve frontend static files
-// Assumes: backend/ and frontend/ are sibling folders
 app.use(express.static(path.join(__dirname, '../frontend')));
 
 const connectDB = async () => {
@@ -51,10 +50,12 @@ app.use((err, req, res, next) => {
   res.status(500).json({ success: false, message: err.message || 'Server error' });
 });
 
-// ✅ FIXED: Always listen (works on Render AND locally)
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-});
+// ✅ CRITICAL: Only listen locally. On Vercel (serverless), just export the app.
+if (process.env.NODE_ENV !== 'production') {
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, () => {
+    console.log(`🚀 Server running on port ${PORT}`);
+  });
+}
 
 module.exports = app;
