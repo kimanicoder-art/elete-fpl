@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const User = require('../models/User');
-const { sendVerificationEmail, sendOTPEmail } = require('../services/email');
+const { sendVerificationEmail, sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail } = require('../services/email');
 
 const router = express.Router();
 
@@ -12,44 +12,59 @@ const router = express.Router();
 // ============================================
 router.post('/register', async (req, res) => {
     try {
-        const { firstName, lastName, fplTeamId, fplTeamName, phoneNumber, email, password, managerName } = req.body;
+        const { firstName, lastName, fplTeamId, fplTeamName, phoneNumber, email, password, managerName, fplVerified } = req.body;
 
         if (!firstName || !lastName || !fplTeamId || !fplTeamName || !phoneNumber || !email || !password) {
             return res.status(400).json({ success: false, message: 'All fields are required' });
         }
 
-        const existingUser = await User.findOne({ $or: [{ email }, { fplTeamId }] });
+        // Normalize fplTeamId to string for consistent comparison
+        const normalizedFplTeamId = String(fplTeamId).trim();
+
+        const existingUser = await User.findOne({ 
+            $or: [{ email: email.toLowerCase() }, { fplTeamId: normalizedFplTeamId }] 
+        });
+
         if (existingUser) {
-            if (existingUser.email === email) {
+            if (existingUser.email === email.toLowerCase()) {
                 return res.status(409).json({ success: false, message: 'Email already registered' });
             }
-            if (existingUser.fplTeamId === fplTeamId) {
-                return res.status(409).json({ success: false, message: 'FPL Team ID already registered' });
-            }
+            return res.status(409).json({ success: false, message: 'FPL Team ID already registered' });
         }
 
-        const saltRounds = 10;
-        const passwordHash = await bcrypt.hash(password, saltRounds);
-
+        const passwordHash = await bcrypt.hash(password, 10);
         const verificationToken = crypto.randomUUID();
         const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
         const user = new User({
-            firstName,
-            lastName,
-            email,
-            phoneNumber,
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            email: email.toLowerCase().trim(),
+            phoneNumber: phoneNumber.trim(),
             passwordHash,
-            fplTeamId,
-            fplTeamName,
-            managerName: managerName || '',
+            fplTeamId: normalizedFplTeamId,
+            fplTeamName: fplTeamName.trim(),
+            managerName: managerName ? managerName.trim() : '',
             verificationToken,
             verificationTokenExpiry,
-            isEmailVerified: false
+            isEmailVerified: false,
+            fplVerified: fplVerified === true
         });
 
         await user.save();
-        await sendVerificationEmail(email, firstName, verificationToken);
+
+        // ✅ Send emails — don't let email failure crash registration
+        try {
+            await sendWelcomeEmail(user.email, user.firstName);
+        } catch (emailErr) {
+            console.error('Welcome email failed (non-blocking):', emailErr.message);
+        }
+
+        try {
+            await sendVerificationEmail(user.email, user.firstName, verificationToken);
+        } catch (emailErr) {
+            console.error('Verification email failed (non-blocking):', emailErr.message);
+        }
 
         res.status(201).json({
             success: true,
@@ -95,7 +110,8 @@ router.get('/verify', async (req, res) => {
         user.verificationTokenExpiry = null;
         await user.save();
 
-        res.redirect(`${process.env.APP_URL}/?verified=true`);
+        // ✅ Redirect to login page with success flag
+        res.redirect(`${process.env.APP_URL}/login.html?verified=true`);
 
     } catch (error) {
         console.error('Verification error:', error);
@@ -114,7 +130,7 @@ router.post('/login', async (req, res) => {
             return res.status(400).json({ success: false, message: 'Email and password required' });
         }
 
-        const user = await User.findOne({ email });
+        const user = await User.findOne({ email: email.toLowerCase().trim() });
         if (!user) {
             return res.status(401).json({ success: false, message: 'Invalid credentials' });
         }
@@ -139,7 +155,12 @@ router.post('/login', async (req, res) => {
         user.otpUsed = false;
         await user.save();
 
-        await sendOTPEmail(email, user.firstName, otp);
+        try {
+            await sendOTPEmail(user.email, user.firstName, otp);
+        } catch (emailErr) {
+            console.error('OTP email failed:', emailErr.message);
+            return res.status(500).json({ success: false, message: 'Failed to send OTP. Please try again.' });
+        }
 
         res.json({
             success: true,
@@ -254,7 +275,12 @@ router.post('/resend-otp', async (req, res) => {
         user.otpUsed = false;
         await user.save();
 
-        await sendOTPEmail(user.email, user.firstName, otp);
+        try {
+            await sendOTPEmail(user.email, user.firstName, otp);
+        } catch (emailErr) {
+            console.error('Resend OTP email failed:', emailErr.message);
+            return res.status(500).json({ success: false, message: 'Failed to send OTP. Please try again.' });
+        }
 
         res.json({
             success: true,
@@ -268,22 +294,25 @@ router.post('/resend-otp', async (req, res) => {
 });
 
 // ============================================
-// ✅ NEW: GET CURRENT USER (/me)
+// GET CURRENT USER (/me)
 // ============================================
 router.get('/me', async (req, res) => {
     try {
-        const token = req.headers.authorization?.split(' ')[1];
-        if (!token) {
+        const authHeader = req.headers.authorization;
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
             return res.status(401).json({ success: false, message: 'No token provided' });
         }
-        
+
+        const token = authHeader.split(' ')[1];
         const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret');
-        const user = await User.findById(decoded.userId).select('-passwordHash -otpHash -verificationToken -resetOtpHash');
-        
+
+        const user = await User.findById(decoded.userId)
+            .select('-passwordHash -otpHash -verificationToken -resetOtpHash');
+
         if (!user) {
             return res.status(404).json({ success: false, message: 'User not found' });
         }
-        
+
         res.json({
             success: true,
             user: {
@@ -309,7 +338,7 @@ router.get('/me', async (req, res) => {
 });
 
 // ============================================
-// ✅ NEW: FORGOT PASSWORD (send reset code)
+// FORGOT PASSWORD (send reset code)
 // ============================================
 router.post('/forgot-password', async (req, res) => {
     try {
@@ -317,24 +346,29 @@ router.post('/forgot-password', async (req, res) => {
         if (!email) {
             return res.status(400).json({ success: false, message: 'Email required' });
         }
-        
-        const user = await User.findOne({ email });
+
+        const user = await User.findOne({ email: email.toLowerCase().trim() });
         if (!user) {
             // Don't reveal if email exists
             return res.json({ success: true, message: 'If an account exists, a reset code has been sent' });
         }
-        
+
         const otp = Math.floor(100000 + Math.random() * 900000);
         const otpHash = await bcrypt.hash(otp.toString(), 10);
-        
+
         user.resetOtpHash = otpHash;
         user.resetOtpExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
         await user.save();
-        
-        await sendOTPEmail(email, user.firstName, otp);
-        
+
+        try {
+            await sendPasswordResetEmail(user.email, user.firstName, otp);
+        } catch (emailErr) {
+            console.error('Password reset email failed:', emailErr.message);
+            return res.status(500).json({ success: false, message: 'Failed to send reset code. Please try again.' });
+        }
+
         res.json({ success: true, message: 'If an account exists, a reset code has been sent' });
-        
+
     } catch (error) {
         console.error('Forgot password error:', error);
         res.status(500).json({ success: false, message: 'Failed to process request' });
@@ -342,7 +376,7 @@ router.post('/forgot-password', async (req, res) => {
 });
 
 // ============================================
-// ✅ NEW: RESET PASSWORD (verify code + update)
+// RESET PASSWORD (verify code + update)
 // ============================================
 router.post('/reset-password', async (req, res) => {
     try {
@@ -350,33 +384,33 @@ router.post('/reset-password', async (req, res) => {
         if (!email || !otp || !newPassword) {
             return res.status(400).json({ success: false, message: 'Email, reset code and new password required' });
         }
-        
+
         if (newPassword.length < 6) {
             return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
         }
-        
-        const user = await User.findOne({ email });
+
+        const user = await User.findOne({ email: email.toLowerCase().trim() });
         if (!user || !user.resetOtpHash) {
             return res.status(400).json({ success: false, message: 'Invalid or expired reset code' });
         }
-        
+
         if (new Date() > user.resetOtpExpiry) {
             return res.status(400).json({ success: false, message: 'Reset code has expired' });
         }
-        
+
         const isValid = await bcrypt.compare(otp.toString(), user.resetOtpHash);
         if (!isValid) {
             return res.status(400).json({ success: false, message: 'Invalid reset code' });
         }
-        
+
         const passwordHash = await bcrypt.hash(newPassword, 10);
         user.passwordHash = passwordHash;
         user.resetOtpHash = null;
         user.resetOtpExpiry = null;
         await user.save();
-        
+
         res.json({ success: true, message: 'Password updated successfully. You can now login.' });
-        
+
     } catch (error) {
         console.error('Reset password error:', error);
         res.status(500).json({ success: false, message: 'Failed to reset password' });
@@ -410,7 +444,7 @@ router.post('/admin-login', async (req, res) => {
                 lastName: 'User',
                 email: 'admin@elite-fpl.com',
                 phoneNumber: '0000000000',
-                fplTeamId: 0,
+                fplTeamId: '0',
                 fplTeamName: 'Admin',
                 passwordHash: await bcrypt.hash(adminPassword, 10),
                 isAdmin: true,

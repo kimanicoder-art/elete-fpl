@@ -7,7 +7,7 @@ const router = express.Router();
 // ============================================
 const FPL_API = 'https://fantasy.premierleague.com/api';
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; EliteFPL/1.0)' };
-const TIMEOUT = 10000;
+const TIMEOUT = 8000;
 
 // ✅ In-memory cache (5 minutes)
 const cache = new Map();
@@ -25,17 +25,17 @@ function setCached(key, data) {
     cache.set(key, { data, time: Date.now() });
 }
 
-// Helper function for API calls
+// ✅ FIXED: fetchFPL no longer throws — returns { data, error } instead
 const fetchFPL = async (endpoint) => {
   try {
     const response = await axios.get(`${FPL_API}${endpoint}`, {
       headers: HEADERS,
       timeout: TIMEOUT
     });
-    return response.data;
+    return { data: response.data, error: null };
   } catch (error) {
     console.error(`FPL API Error (${endpoint}):`, error.message);
-    throw error;
+    return { data: null, error: error.message };
   }
 };
 
@@ -44,11 +44,14 @@ const fetchFPL = async (endpoint) => {
 // ============================================
 router.get('/current-gameweek', async (req, res) => {
   try {
-    const data = await fetchFPL('/bootstrap-static/');
-    
-    const currentEvent = data.events.find(e => e.is_current) || 
-                         data.events.find(e => e.is_next) || 
-                         data.events[0];
+    const result = await fetchFPL('/bootstrap-static/');
+    if (result.error) {
+      return res.status(503).json({ success: false, message: 'FPL API unavailable' });
+    }
+
+    const currentEvent = result.data.events.find(e => e.is_current) ||
+                         result.data.events.find(e => e.is_next) ||
+                         result.data.events[0];
 
     res.json({
       success: true,
@@ -60,10 +63,7 @@ router.get('/current-gameweek', async (req, res) => {
     });
   } catch (error) {
     console.error('Gameweek error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to fetch gameweek data'
-    });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -74,19 +74,33 @@ router.get('/current-gameweek', async (req, res) => {
 router.get('/user-summary/:teamId', async (req, res) => {
   try {
     const { teamId } = req.params;
-    const cacheKey = `fpl-user-${teamId}`;
-    
-    // Check cache
-    const cached = getCached(cacheKey);
-    if (cached) return res.json({ success: true, data: cached });
 
-    const data = await fetchFPL(`/entry/${teamId}/`);
+    if (!teamId || isNaN(teamId)) {
+      return res.status(400).json({ success: false, message: 'Valid team ID required' });
+    }
+
+    const cacheKey = `fpl-user-${teamId}`;
+    const cached = getCached(cacheKey);
+    if (cached) return res.json({ success: true, data: cached, cached: true });
+
+    const result = await fetchFPL(`/entry/${teamId}/`);
+
+    // ✅ FIXED: If FPL API fails (blocked IP, timeout, etc), return 503 with manual fallback message
+    if (result.error) {
+      return res.status(503).json({
+        success: false,
+        message: 'FPL verification unavailable from cloud host. Please enter your team name and manager name manually.',
+        error: result.error
+      });
+    }
+
+    const data = result.data;
 
     if (!data || !data.name) {
       return res.status(404).json({ success: false, message: 'FPL team not found' });
     }
 
-    const result = {
+    const payload = {
       id: data.id,
       name: data.name,
       player_first_name: data.player_first_name,
@@ -100,14 +114,12 @@ router.get('/user-summary/:teamId', async (req, res) => {
       transfers: data.total_transfers || 0
     };
 
-    // Cache it
-    setCached(cacheKey, result);
-
-    res.json({ success: true, data: result });
+    setCached(cacheKey, payload);
+    res.json({ success: true, data: payload });
 
   } catch (error) {
-    console.error('User summary error:', error.message);
-    res.status(500).json({ success: false, message: 'Failed to verify FPL team' });
+    console.error('User summary error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -116,16 +128,17 @@ router.get('/user-summary/:teamId', async (req, res) => {
 // ============================================
 router.get('/leaderboard', async (req, res) => {
   try {
-    const leagueId = req.query.leagueId || 632579;  // ✅ FIXED: was 1200858
+    const leagueId = req.query.leagueId || 632579;
     const page = req.query.page || 1;
-    
-    const data = await fetchFPL(`/leagues-classic/${leagueId}/standings/?page=${page}`);
-    
+
+    const result = await fetchFPL(`/leagues-classic/${leagueId}/standings/?page=${page}`);
+    if (result.error) {
+      return res.status(503).json({ success: false, message: 'FPL API unavailable' });
+    }
+
+    const data = result.data;
     if (!data || !data.standings) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'League not found' 
-      });
+      return res.status(404).json({ success: false, message: 'League not found' });
     }
 
     const standings = data.standings.results || [];
@@ -151,10 +164,7 @@ router.get('/leaderboard', async (req, res) => {
     });
   } catch (error) {
     console.error('Leaderboard error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to fetch leaderboard'
-    });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -164,8 +174,12 @@ router.get('/leaderboard', async (req, res) => {
 router.get('/team/:teamId', async (req, res) => {
   try {
     const { teamId } = req.params;
-    const data = await fetchFPL(`/entry/${teamId}/`);
-    
+    const result = await fetchFPL(`/entry/${teamId}/`);
+    if (result.error) {
+      return res.status(503).json({ success: false, message: 'FPL API unavailable' });
+    }
+
+    const data = result.data;
     res.json({
       success: true,
       team: {
@@ -185,10 +199,7 @@ router.get('/team/:teamId', async (req, res) => {
     });
   } catch (error) {
     console.error('Team error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to fetch team data'
-    });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -198,13 +209,16 @@ router.get('/team/:teamId', async (req, res) => {
 router.get('/team/:teamId/gameweek/:gw', async (req, res) => {
   try {
     const { teamId, gw } = req.params;
-    const data = await fetchFPL(`/entry/${teamId}/event/${gw}/picks/`);
-    
-    // Get player details from bootstrap
-    const bootstrap = await fetchFPL('/bootstrap-static/');
-    const players = bootstrap.elements || [];
-    
-    const picks = data.picks?.map(pick => {
+
+    const picksResult = await fetchFPL(`/entry/${teamId}/event/${gw}/picks/`);
+    if (picksResult.error) {
+      return res.status(503).json({ success: false, message: 'FPL API unavailable' });
+    }
+
+    const bootstrapResult = await fetchFPL('/bootstrap-static/');
+    const players = bootstrapResult.data?.elements || [];
+
+    const picks = picksResult.data.picks?.map(pick => {
       const player = players.find(p => p.id === pick.element);
       return {
         elementId: pick.element,
@@ -223,18 +237,15 @@ router.get('/team/:teamId/gameweek/:gw', async (req, res) => {
       success: true,
       gameweek: gw,
       teamId,
-      totalPoints: data.entry_history?.points || 0,
-      totalTransfers: data.entry_history?.event_transfers || 0,
-      benchPoints: data.entry_history?.points_on_bench || 0,
+      totalPoints: picksResult.data.entry_history?.points || 0,
+      totalTransfers: picksResult.data.entry_history?.event_transfers || 0,
+      benchPoints: picksResult.data.entry_history?.points_on_bench || 0,
       picks,
-      activeChip: data.active_chip || null
+      activeChip: picksResult.data.active_chip || null
     });
   } catch (error) {
     console.error('Team picks error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to fetch team picks'
-    });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -244,8 +255,12 @@ router.get('/team/:teamId/gameweek/:gw', async (req, res) => {
 router.get('/team/:teamId/history', async (req, res) => {
   try {
     const { teamId } = req.params;
-    const data = await fetchFPL(`/entry/${teamId}/history/`);
-    
+    const result = await fetchFPL(`/entry/${teamId}/history/`);
+    if (result.error) {
+      return res.status(503).json({ success: false, message: 'FPL API unavailable' });
+    }
+
+    const data = result.data;
     const history = data.history?.map(h => ({
       gameweek: h.event,
       points: h.points,
@@ -266,20 +281,21 @@ router.get('/team/:teamId/history', async (req, res) => {
     });
   } catch (error) {
     console.error('Team history error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to fetch team history'
-    });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
 // ============================================
-// 7. GET BOOTSTRAP DATA (ALL PLAYERS, TEAMS, ETC)
+// 7. GET BOOTSTRAP DATA
 // ============================================
 router.get('/bootstrap', async (req, res) => {
   try {
-    const data = await fetchFPL('/bootstrap-static/');
-    
+    const result = await fetchFPL('/bootstrap-static/');
+    if (result.error) {
+      return res.status(503).json({ success: false, message: 'FPL API unavailable' });
+    }
+
+    const data = result.data;
     res.json({
       success: true,
       gameweeks: data.events?.map(e => ({
@@ -301,10 +317,7 @@ router.get('/bootstrap', async (req, res) => {
     });
   } catch (error) {
     console.error('Bootstrap error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to fetch bootstrap data'
-    });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -314,22 +327,22 @@ router.get('/bootstrap', async (req, res) => {
 router.get('/player/:playerId', async (req, res) => {
   try {
     const { playerId } = req.params;
-    const data = await fetchFPL(`/element-summary/${playerId}/`);
-    
+    const result = await fetchFPL(`/element-summary/${playerId}/`);
+    if (result.error) {
+      return res.status(503).json({ success: false, message: 'FPL API unavailable' });
+    }
+
     res.json({
       success: true,
       player: {
         id: playerId,
-        history: data.history || [],
-        fixtures: data.fixtures || []
+        history: result.data.history || [],
+        fixtures: result.data.fixtures || []
       }
     });
   } catch (error) {
     console.error('Player error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to fetch player data'
-    });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -339,39 +352,30 @@ router.get('/player/:playerId', async (req, res) => {
 router.get('/team-stats/:teamId', async (req, res) => {
   try {
     const { teamId } = req.params;
-    const entryData = await fetchFPL(`/entry/${teamId}/`);
-    
-    // Get current gameweek
-    const bootstrap = await fetchFPL('/bootstrap-static/');
-    const currentEvent = bootstrap.events.find(e => e.is_current) || bootstrap.events[0];
-    
-    // Get gameweek picks
-    let gameweekData = null;
-    if (currentEvent) {
-      try {
-        const picksData = await fetchFPL(`/entry/${teamId}/event/${currentEvent.id}/picks/`);
-        gameweekData = picksData;
-      } catch (e) {
-        // No picks yet for this gameweek
-      }
+    const entryResult = await fetchFPL(`/entry/${teamId}/`);
+    if (entryResult.error) {
+      return res.status(503).json({ success: false, message: 'FPL API unavailable' });
     }
 
-    const totalPoints = entryData.summary_overall_points || 0;
-    const gameweekPoints = entryData.summary_event_points || 0;
-    const overallRank = entryData.summary_overall_rank || 0;
-    const teamValue = (entryData.team_value || 0) / 10;
-    const bank = (entryData.bank || 0) / 10;
-    const transfers = entryData.total_transfers || 0;
+    const bootstrapResult = await fetchFPL('/bootstrap-static/');
+    const currentEvent = bootstrapResult.data?.events?.find(e => e.is_current) || bootstrapResult.data?.events?.[0];
 
+    let gameweekData = null;
+    if (currentEvent) {
+      const picksResult = await fetchFPL(`/entry/${teamId}/event/${currentEvent.id}/picks/`);
+      if (!picksResult.error) gameweekData = picksResult.data;
+    }
+
+    const data = entryResult.data;
     res.json({
       success: true,
       stats: {
-        totalPoints,
-        gameweekPoints,
-        overallRank,
-        teamValue,
-        bank,
-        transfers,
+        totalPoints: data.summary_overall_points || 0,
+        gameweekPoints: data.summary_event_points || 0,
+        overallRank: data.summary_overall_rank || 0,
+        teamValue: (data.team_value || 0) / 10,
+        bank: (data.bank || 0) / 10,
+        transfers: data.total_transfers || 0,
         gameweekTransfers: gameweekData?.entry_history?.event_transfers || 0
       },
       currentGameweek: currentEvent?.id || 1,
@@ -379,10 +383,7 @@ router.get('/team-stats/:teamId', async (req, res) => {
     });
   } catch (error) {
     console.error('Team stats error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to fetch team stats'
-    });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -391,10 +392,13 @@ router.get('/team-stats/:teamId', async (req, res) => {
 // ============================================
 router.post('/sync', async (req, res) => {
   try {
-    const leagueId = req.body.leagueId || 632579;  // ✅ FIXED: was 1200858
-    const data = await fetchFPL(`/leagues-classic/${leagueId}/standings/`);
-    
-    const standings = data.standings?.results || [];
+    const leagueId = req.body.leagueId || 632579;
+    const result = await fetchFPL(`/leagues-classic/${leagueId}/standings/`);
+    if (result.error) {
+      return res.status(503).json({ success: false, message: 'FPL API unavailable' });
+    }
+
+    const standings = result.data.standings?.results || [];
 
     res.json({
       success: true,
@@ -406,10 +410,7 @@ router.post('/sync', async (req, res) => {
     });
   } catch (error) {
     console.error('FPL Sync error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to sync FPL data'
-    });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
