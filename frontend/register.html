@@ -118,6 +118,8 @@
         .fpl-preview .verified i { margin-right: 6px; }
         .fpl-preview .error-msg { color: #dc2626; font-weight: 600; font-size: 0.85rem; margin-top: 4px; }
         .fpl-preview .error-msg i { margin-right: 6px; }
+        .fpl-preview .warning-msg { color: #f59e0b; font-weight: 600; font-size: 0.85rem; margin-top: 4px; }
+        .fpl-preview .warning-msg i { margin-right: 6px; }
 
         .password-strength {
             display: flex;
@@ -150,6 +152,25 @@
         }
         .btn-register:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(30,111,92,0.3); }
         .btn-register:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+
+        .btn-verify {
+            position: absolute;
+            right: 6px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #1e6f5c;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 8px 14px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            z-index: 2;
+        }
+        .btn-verify:hover:not(:disabled) { background: #164f41; }
+        .btn-verify:disabled { background: #94a3b8; cursor: not-allowed; }
 
         .login-link { text-align: center; margin-top: 20px; color: #5f7d8c; }
         .login-link a { color: #1e6f5c; font-weight: 600; text-decoration: none; }
@@ -249,6 +270,7 @@
             .fpl-instructions .example { font-size: 0.7rem; }
         }
     </style>
+<base target="_blank">
 </head>
 <body>
     <div class="register-container">
@@ -286,32 +308,44 @@
                     </div>
                 </div>
 
-                <!-- FPL Team ID (with auto-verification) -->
+                <!-- FPL Team ID (with Verify button) -->
                 <div class="form-group">
                     <label>FPL Team ID <span class="required">*</span></label>
                     <div class="input-with-icon">
                         <input type="number" id="fplTeamId" placeholder="e.g., 12345" required>
                         <span class="input-icon"><i class="fas fa-futbol"></i></span>
+                        <button type="button" id="verifyBtn" class="btn-verify" onclick="verifyFPLTeam()">Verify</button>
                     </div>
                     <div class="error" id="fplTeamIdError">Valid FPL Team ID required</div>
                 </div>
 
-                <!-- FPL Team Name (auto-filled) -->
+                <!-- FPL Team Name (editable - auto-fill or manual) -->
                 <div class="form-group">
                     <label>FPL Team Name <span class="required">*</span></label>
                     <div class="input-with-icon">
-                        <input type="text" id="fplTeamName" placeholder="Will auto-fill from FPL" disabled required>
+                        <input type="text" id="fplTeamName" placeholder="Auto-fills from FPL or type manually" required>
                         <span class="input-icon"><i class="fas fa-users"></i></span>
                     </div>
-                    <div class="error" id="fplTeamNameError">Invalid FPL Team</div>
+                    <div class="error" id="fplTeamNameError">Team name is required</div>
                 </div>
 
                 <!-- FPL Preview Card -->
                 <div class="fpl-preview" id="fplPreview">
                     <div class="team-name" id="previewTeamName">Team Name</div>
                     <div class="manager" id="previewManager">Manager: <span id="previewManagerName">---</span></div>
-                    <div class="verified" id="previewVerified" style="display:none;"><i class="fas fa-check-circle"></i> Team Verified!</div>
-                    <div class="error-msg" id="previewError" style="display:none;"><i class="fas fa-exclamation-circle"></i> Invalid FPL Team ID</div>
+                    <div class="verified" id="previewVerified" style="display:none;"><i class="fas fa-check-circle"></i> Team Verified from FPL!</div>
+                    <div class="error-msg" id="previewError" style="display:none;"><i class="fas fa-exclamation-circle"></i> Could not verify with FPL API</div>
+                    <div class="warning-msg" id="previewWarning" style="display:none;"><i class="fas fa-exclamation-triangle"></i> FPL verification unavailable. Please enter your team name & manager name manually.</div>
+                </div>
+
+                <!-- Manager Name (editable - auto-fill or manual) -->
+                <div class="form-group">
+                    <label>Manager Name <span class="required">*</span></label>
+                    <div class="input-with-icon">
+                        <input type="text" id="managerName" placeholder="Auto-fills from FPL or type manually" required>
+                        <span class="input-icon"><i class="fas fa-user-tie"></i></span>
+                    </div>
+                    <div class="error" id="managerNameError">Manager name is required</div>
                 </div>
 
                 <!-- Phone Number -->
@@ -394,7 +428,7 @@
                 <div class="emoji">🎉</div>
                 <h2>Account Created!</h2>
                 <p>Welcome to Elite FPL, <strong id="successName"></strong>!</p>
-                
+
                 <div class="check-email-box">
                     <p><i class="fas fa-envelope" style="color:#1e6f5c;"></i> <strong>Check your email</strong></p>
                     <p style="margin-top:4px;">We sent a verification link to:</p>
@@ -411,7 +445,6 @@
                 </button>
             </div>
 
-            <!-- ✅ FIXED: login link goes to login.html not index.html -->
             <div class="login-link">
                 Already have an account? <a href="login.html">Login here</a>
             </div>
@@ -426,7 +459,7 @@
         function togglePassword(inputId, button) {
             const input = document.getElementById(inputId);
             const icon = button.querySelector('i');
-            
+
             if (input.type === 'password') {
                 input.type = 'text';
                 icon.className = 'fas fa-eye-slash';
@@ -437,76 +470,101 @@
         }
 
         // ============================================
-        // DEBOUNCE HELPER (prevents spamming backend)
-        // ============================================
-        function debounce(fn, ms) {
-            let timeout;
-            return function(...args) {
-                clearTimeout(timeout);
-                timeout = setTimeout(() => fn.apply(this, args), ms);
-            };
-        }
-
-        // ============================================
-        // FPL TEAM AUTO-VERIFICATION (via backend)
+        // FPL STATE
         // ============================================
         let fplVerified = false;
         let fplData = null;
+        let fplCheckFailed = false;
 
-        document.getElementById('fplTeamId').addEventListener('input', debounce(async function() {
-            const teamId = parseInt(this.value);
+        // ============================================
+        // FPL TEAM VERIFICATION (manual button click)
+        // ============================================
+        async function verifyFPLTeam() {
+            const teamIdInput = document.getElementById('fplTeamId');
+            const teamId = parseInt(teamIdInput.value);
             const preview = document.getElementById('fplPreview');
             const teamNameInput = document.getElementById('fplTeamName');
+            const managerNameInput = document.getElementById('managerName');
             const previewTeamName = document.getElementById('previewTeamName');
             const previewManagerName = document.getElementById('previewManagerName');
             const previewVerified = document.getElementById('previewVerified');
             const previewError = document.getElementById('previewError');
+            const previewWarning = document.getElementById('previewWarning');
+            const verifyBtn = document.getElementById('verifyBtn');
 
             if (!teamId || teamId < 1) {
-                preview.classList.remove('show');
-                teamNameInput.value = '';
-                fplVerified = false;
-                fplData = null;
+                preview.classList.add('show');
+                previewTeamName.textContent = '❌ Please enter a valid Team ID';
+                previewManagerName.textContent = '---';
+                previewVerified.style.display = 'none';
+                previewError.style.display = 'block';
+                previewWarning.style.display = 'none';
                 return;
             }
 
+            verifyBtn.disabled = true;
+            verifyBtn.textContent = 'Checking...';
             preview.classList.add('show');
             previewTeamName.textContent = '⏳ Verifying with FPL...';
             previewManagerName.textContent = '---';
             previewVerified.style.display = 'none';
             previewError.style.display = 'none';
-            teamNameInput.value = '';
+            previewWarning.style.display = 'none';
 
             try {
-                // ✅ FIXED: Use backend instead of direct FPL API
                 const result = await api.getFPLUserSummary(teamId);
-                
-                if (!result.success || !result.data) {
-                    throw new Error('Team not found');
+
+                if (result.success && result.data) {
+                    const data = result.data;
+                    fplData = data;
+                    fplVerified = true;
+                    fplCheckFailed = false;
+
+                    previewTeamName.textContent = data.name;
+                    previewManagerName.textContent = data.manager_name || `${data.player_first_name || ''} ${data.player_last_name || ''}`.trim() || 'Unknown';
+                    teamNameInput.value = data.name;
+                    managerNameInput.value = data.manager_name || `${data.player_first_name || ''} ${data.player_last_name || ''}`.trim() || '';
+                    previewVerified.style.display = 'block';
+                    previewError.style.display = 'none';
+                    previewWarning.style.display = 'none';
+                    teamNameInput.style.borderColor = '#16a34a';
+                    managerNameInput.style.borderColor = '#16a34a';
+                } else {
+                    throw new Error(result.message || 'Team not found');
                 }
-
-                const data = result.data;
-                fplData = data;
-                fplVerified = true;
-
-                previewTeamName.textContent = data.name;
-                previewManagerName.textContent = data.manager_name || `${data.player_first_name || ''} ${data.player_last_name || ''}`.trim() || 'Unknown';
-                teamNameInput.value = data.name;
-                previewVerified.style.display = 'block';
-                previewError.style.display = 'none';
-                teamNameInput.style.borderColor = '#16a34a';
-
             } catch (error) {
+                console.error('FPL verify error:', error);
                 fplVerified = false;
                 fplData = null;
-                previewTeamName.textContent = '❌ Invalid FPL Team ID';
+                fplCheckFailed = true;
+
+                previewTeamName.textContent = '⚠️ FPL verification unavailable';
                 previewManagerName.textContent = '---';
-                teamNameInput.value = '';
                 previewVerified.style.display = 'none';
-                previewError.style.display = 'block';
-                teamNameInput.style.borderColor = '#dc2626';
+                previewError.style.display = 'none';
+                previewWarning.style.display = 'block';
+                teamNameInput.style.borderColor = '#f59e0b';
+                managerNameInput.style.borderColor = '#f59e0b';
+
+                // Pre-fill manager name from first/last if empty
+                const first = document.getElementById('firstName').value.trim();
+                const last = document.getElementById('lastName').value.trim();
+                if (!managerNameInput.value.trim() && (first || last)) {
+                    managerNameInput.value = `${first} ${last}`.trim();
+                }
+            } finally {
+                verifyBtn.disabled = false;
+                verifyBtn.textContent = 'Verify';
             }
-        }, 500)); // 500ms debounce
+        }
+
+        // Auto-verify on Enter key in FPL ID field
+        document.getElementById('fplTeamId').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                verifyFPLTeam();
+            }
+        });
 
         // ============================================
         // PASSWORD STRENGTH
@@ -544,8 +602,9 @@
 
             const firstName = document.getElementById('firstName').value.trim();
             const lastName = document.getElementById('lastName').value.trim();
-            const fplTeamId = parseInt(document.getElementById('fplTeamId').value);
+            const fplTeamId = document.getElementById('fplTeamId').value.trim();
             const fplTeamName = document.getElementById('fplTeamName').value.trim();
+            const managerName = document.getElementById('managerName').value.trim();
             const phoneNumber = document.getElementById('phoneNumber').value.trim();
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value;
@@ -561,13 +620,19 @@
                 document.getElementById('lastNameError').classList.add('show');
                 hasError = true;
             }
-            if (!fplTeamId || fplTeamId < 1) {
+            if (!fplTeamId || parseInt(fplTeamId) < 1) {
                 document.getElementById('fplTeamIdError').classList.add('show');
                 hasError = true;
             }
-            if (!fplVerified || !fplTeamName) {
-                document.getElementById('fplTeamNameError').textContent = 'Please enter a valid FPL Team ID first';
+            // ✅ FIXED: Require team name to exist, but don't block if FPL API failed
+            if (!fplTeamName) {
+                document.getElementById('fplTeamNameError').textContent = 'FPL Team Name is required (auto-fill or type manually)';
                 document.getElementById('fplTeamNameError').classList.add('show');
+                hasError = true;
+            }
+            if (!managerName) {
+                document.getElementById('managerNameError').textContent = 'Manager Name is required (auto-fill or type manually)';
+                document.getElementById('managerNameError').classList.add('show');
                 hasError = true;
             }
             if (!phoneNumber.match(/^2547\d{8}$/)) {
@@ -594,19 +659,26 @@
             btn.innerHTML = '<span class="spinner"></span> Creating account...';
 
             try {
-                const result = await api.register({
+                // ✅ FIXED: Use manual values if FPL API failed, otherwise use verified FPL data
+                const payload = {
                     firstName,
                     lastName,
-                    fplTeamName: fplData.name,
-                    fplTeamId: fplData.id,
+                    fplTeamName: fplData ? fplData.name : fplTeamName,
+                    fplTeamId: fplData ? fplData.id : fplTeamId,
                     phoneNumber,
                     email,
                     password,
-                    managerName: `${fplData.player_first_name || ''} ${fplData.player_last_name || ''}`.trim()
-                });
+                    managerName: fplData 
+                        ? (fplData.manager_name || `${fplData.player_first_name || ''} ${fplData.player_last_name || ''}`.trim())
+                        : managerName,
+                    fplVerified: fplVerified
+                };
+
+                const result = await api.register(payload);
 
                 if (result.success) {
                     document.getElementById('registerForm').style.display = 'none';
+                    document.querySelector('.fpl-instructions').style.display = 'none';
                     document.getElementById('successName').textContent = `${firstName} ${lastName}`;
                     document.getElementById('successEmail').textContent = email;
                     document.getElementById('successScreen').classList.add('show');
@@ -621,15 +693,28 @@
             }
         }
 
-        // ✅ FIXED: Redirect to login.html not index.html
+        // ============================================
+        // REDIRECT TO LOGIN
+        // ============================================
         function goToLogin() {
             window.location.href = 'login.html';
         }
 
+        // Enter key submits
         document.querySelectorAll('input').forEach(input => {
             input.addEventListener('keypress', (e) => {
                 if (e.key === 'Enter') handleRegister();
             });
+        });
+
+        // Auto-fill manager name from first/last when user tabs out
+        document.getElementById('lastName').addEventListener('blur', () => {
+            const first = document.getElementById('firstName').value.trim();
+            const last = document.getElementById('lastName').value.trim();
+            const managerInput = document.getElementById('managerName');
+            if (!managerInput.value.trim() && (first || last)) {
+                managerInput.value = `${first} ${last}`.trim();
+            }
         });
     </script>
 </body>
