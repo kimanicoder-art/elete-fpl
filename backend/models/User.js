@@ -9,7 +9,7 @@ const userSchema = new mongoose.Schema({
     passwordHash: { type: String, required: true },
 
     // FPL Info
-    fplTeamId: { type: Number, required: true, unique: true },
+    fplTeamId: { type: String, required: true },  // ✅ Changed to String, removed unique
     fplTeamName: { type: String, required: true },
     managerName: { type: String },
 
@@ -26,7 +26,6 @@ const userSchema = new mongoose.Schema({
     // Reset password OTP (separate from login)
     resetOtpHash: { type: String, default: null },
     resetOtpExpiry: { type: Date, default: null },
-
 
     // Admin
     isAdmin: { type: Boolean, default: false },

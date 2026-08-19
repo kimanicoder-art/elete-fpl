@@ -270,7 +270,6 @@
             .fpl-instructions .example { font-size: 0.7rem; }
         }
     </style>
-<base target="_blank">
 </head>
 <body>
     <div class="register-container">
@@ -624,7 +623,6 @@
                 document.getElementById('fplTeamIdError').classList.add('show');
                 hasError = true;
             }
-            // ✅ FIXED: Require team name to exist, but don't block if FPL API failed
             if (!fplTeamName) {
                 document.getElementById('fplTeamNameError').textContent = 'FPL Team Name is required (auto-fill or type manually)';
                 document.getElementById('fplTeamNameError').classList.add('show');
@@ -659,12 +657,12 @@
             btn.innerHTML = '<span class="spinner"></span> Creating account...';
 
             try {
-                // ✅ FIXED: Use manual values if FPL API failed, otherwise use verified FPL data
+                // ✅ FIXED: Convert fplTeamId to STRING
                 const payload = {
                     firstName,
                     lastName,
                     fplTeamName: fplData ? fplData.name : fplTeamName,
-                    fplTeamId: fplData ? fplData.id : fplTeamId,
+                    fplTeamId: String(fplData ? fplData.id : fplTeamId),  // ← CONVERT TO STRING
                     phoneNumber,
                     email,
                     password,
