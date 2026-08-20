@@ -42,12 +42,13 @@
         .control-group { background: #f8fafc; border-radius: 20px; padding: 20px; }
         .control-group label { font-weight: 600; display: block; margin-bottom: 12px; }
         .button-group { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
-        .btn-success, .btn-warning, .btn-info, .btn-danger { padding: 10px 18px; border: none; border-radius: 40px; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: all 0.3s ease; }
+        .btn-success, .btn-warning, .btn-info, .btn-danger, .btn-secondary { padding: 10px 18px; border: none; border-radius: 40px; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: all 0.3s ease; }
         .btn-success { background: #16a34a; color: white; }
         .btn-warning { background: #e67e22; color: white; }
         .btn-info { background: #3b82f6; color: white; }
         .btn-danger { background: #dc2626; color: white; }
-        .btn-success:hover, .btn-warning:hover, .btn-info:hover, .btn-danger:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.15); }
+        .btn-secondary { background: #64748b; color: white; }
+        .btn-success:hover, .btn-warning:hover, .btn-info:hover, .btn-danger:hover, .btn-secondary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.15); }
         .input-group { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
         .input-group input, .input-group select { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 12px; font-family: inherit; }
         .user-table { overflow-x: auto; border-radius: 16px; border: 1px solid #e2e8f0; margin-top: 12px; }
@@ -97,6 +98,7 @@
             .action-btn { padding: 3px 8px; font-size: 0.55rem; }
         }
     </style>
+<base target="_blank">
 </head>
 <body>
     <div id="adminApp">
@@ -259,7 +261,10 @@
                     <div class="control-group" style="margin-top: 16px;">
                         <label>Announcement to All Users:</label>
                         <textarea id="globalAnnouncement" rows="2" style="width: 100%; padding: 12px; border-radius: 16px; border: 1px solid #ddd; font-family: inherit;" placeholder="Type announcement here..."></textarea>
-                        <button class="btn-info" style="margin-top: 12px;" onclick="sendGlobalAnnouncement()"><i class="fas fa-broadcast-tower"></i> Broadcast Message</button>
+                        <div style="margin-top: 12px;">
+                            <button class="btn-info" onclick="sendGlobalAnnouncement()"><i class="fas fa-broadcast-tower"></i> Broadcast Message</button>
+                            <button class="btn-secondary" onclick="clearAnnouncement()" style="margin-left: 8px;"><i class="fas fa-times-circle"></i> Clear Announcement</button>
+                        </div>
                     </div>
                     <div class="control-group" style="margin-top: 16px;">
                         <label>FPL Data Sync:</label>
@@ -333,12 +338,12 @@
 
         function updateAdminUI() {
             if (!currentSettings) return;
-            
+
             document.getElementById('currentGWLabel').textContent = currentSettings.currentGameweek || 1;
             document.getElementById('timerStatusDisplay').innerHTML = currentSettings.timerRunning !== false ? '▶ Running' : '⏸ Paused';
             document.getElementById('enableEntries').checked = currentSettings.entriesOpen !== false;
             document.getElementById('entryStatusLabel').textContent = currentSettings.entriesOpen !== false ? 'Entries Open' : 'Entries Closed';
-            
+
             if (currentSettings.deadline) {
                 document.getElementById('currentDeadlineDisplay').textContent = 'Current Deadline: ' + new Date(currentSettings.deadline).toLocaleString();
             }
@@ -444,6 +449,26 @@
                 }
             } else {
                 showToast('⚠️ Please type a message');
+            }
+        }
+
+        async function clearAnnouncement() {
+            if (!confirm('Clear the current announcement from all user dashboards?')) return;
+            try {
+                const result = await api.clearAnnouncement();
+                if (result.success) {
+                    showToast('✅ Announcement cleared');
+                    document.getElementById('globalAnnouncement').value = '';
+                    if (result.settings) {
+                        currentSettings = result.settings;
+                        updateAdminUI();
+                    }
+                } else {
+                    showToast('❌ ' + (result.message || 'Failed to clear'));
+                }
+            } catch (e) {
+                console.error(e);
+                showToast('❌ Error clearing announcement');
             }
         }
 
@@ -638,8 +663,85 @@
             }
         }
 
-        function showUserDetails(userId) {
-            showToast('👤 User details feature coming soon');
+        async function showUserDetails(userId) {
+            try {
+                const result = await api.getUserDetails(userId);
+                if (result.success && result.user) {
+                    const u = result.user;
+                    const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'N/A';
+                    const missedGW = (u.missedGameweeks || []).length;
+                    const missedMo = (u.missedMonths || []).length;
+                    const monthlyPaid = Object.keys(u.monthlyPayments || {}).length;
+                    const gwPaid = Object.keys(u.gameweekPayments || {}).length;
+
+                    let html = `
+                    <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid #e2e8f0;">
+                        <div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#1e6f5c,#2d8a6e);display:flex;align-items:center;justify-content:center;color:white;font-size:1.5rem;font-weight:700;">
+                            ${(u.firstName || 'U').charAt(0)}${(u.lastName || '').charAt(0)}
+                        </div>
+                        <div>
+                            <h3 style="margin:0;font-size:1.2rem;color:#1e293b;">${u.firstName || ''} ${u.lastName || ''}</h3>
+                            <p style="margin:4px 0 0;color:#64748b;font-size:0.85rem;">${u.email || ''}</p>
+                        </div>
+                        <div style="margin-left:auto;text-align:right;">
+                            ${u.isAdmin ? '<span style="background:#1e6f5c;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;">ADMIN</span>' : ''}
+                            ${u.vipActive ? '<span style="background:#f59e0b;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;margin-left:4px;">VIP</span>' : ''}
+                            ${u.suspended ? '<span style="background:#dc2626;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;margin-left:4px;">SUSPENDED</span>' : ''}
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+                        <div style="background:#f8fafc;padding:12px;border-radius:10px;">
+                            <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Phone</p>
+                            <p style="margin:0;font-weight:600;">${u.phoneNumber || 'N/A'}</p>
+                        </div>
+                        <div style="background:#f8fafc;padding:12px;border-radius:10px;">
+                            <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Joined</p>
+                            <p style="margin:0;font-weight:600;">${created}</p>
+                        </div>
+                        <div style="background:#f8fafc;padding:12px;border-radius:10px;">
+                            <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">FPL Team</p>
+                            <p style="margin:0;font-weight:600;">${u.fplTeamName || 'N/A'}</p>
+                            <p style="margin:2px 0 0;color:#64748b;font-size:0.75rem;">ID: ${u.fplTeamId || 'N/A'}</p>
+                        </div>
+                        <div style="background:#f8fafc;padding:12px;border-radius:10px;">
+                            <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Manager</p>
+                            <p style="margin:0;font-weight:600;">${u.managerName || 'N/A'}</p>
+                            <p style="margin:2px 0 0;color:#64748b;font-size:0.75rem;">${u.fplVerified ? '✅ Verified' : '⚠️ Manual entry'}</p>
+                        </div>
+                    </div>
+                    <div style="background:#f8fafc;padding:14px;border-radius:10px;margin-bottom:12px;">
+                        <h4 style="margin:0 0 10px;color:#1e293b;font-size:0.9rem;">💰 Payment History</h4>
+                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;text-align:center;">
+                            <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#1e6f5c;">${monthlyPaid}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">Months Paid</p></div>
+                            <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#1e6f5c;">${gwPaid}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">GWs Paid</p></div>
+                            <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#dc2626;">${missedMo}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">Months Missed</p></div>
+                            <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#dc2626;">${missedGW}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">GWs Missed</p></div>
+                        </div>
+                    </div>`;
+
+                    if (missedGW > 0) {
+                        html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Gameweeks: ${u.missedGameweeks.join(', ')}</p></div>`;
+                    }
+                    if (missedMo > 0) {
+                        html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Months: ${u.missedMonths.join(', ')}</p></div>`;
+                    }
+
+                    html += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                        <button onclick="overrideUser('${u._id}'); closeModal();" style="background:#1e6f5c;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Override</button>
+                        <button onclick="clearUserDebt('${u._id}'); closeModal();" style="background:#f59e0b;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Clear Debt</button>
+                        <button onclick="toggleVIP('${u._id}'); closeModal();" style="background:#8b5cf6;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Toggle VIP</button>
+                    </div>`;
+
+                    document.getElementById('modalTitle').innerHTML = '👤 User Details';
+                    document.getElementById('modalBody').innerHTML = html;
+                    openModal();
+                } else {
+                    showToast('❌ Failed to load user details');
+                }
+            } catch (e) {
+                console.error(e);
+                showToast('❌ Error loading user details');
+            }
         }
 
         // ============================================
