@@ -439,26 +439,44 @@ router.post('/admin-login', async (req, res) => {
         let user = await User.findOne({ email: 'admin@elite-fpl.com' });
 
         if (!user) {
+            // Create new admin user with ALL required fields
             user = new User({
                 firstName: 'Admin',
                 lastName: 'User',
                 email: 'admin@elite-fpl.com',
                 phoneNumber: '0000000000',
                 fplTeamId: '0',
-                fplTeamName: 'Admin',
+                fplTeamName: 'Admin Team',
+                managerName: 'System Admin',
                 passwordHash: await bcrypt.hash(adminPassword, 10),
                 isAdmin: true,
-                isEmailVerified: true
+                isEmailVerified: true,
+                verificationToken: null,
+                verificationTokenExpiry: null,
+                fplVerified: false
             });
             await user.save();
         } else {
+            // Fix existing admin user if missing required fields
+            let needsSave = false;
+            
+            if (!user.firstName) { user.firstName = 'Admin'; needsSave = true; }
+            if (!user.lastName) { user.lastName = 'User'; needsSave = true; }
+            if (!user.phoneNumber) { user.phoneNumber = '0000000000'; needsSave = true; }
+            if (!user.fplTeamName) { user.fplTeamName = 'Admin Team'; needsSave = true; }
+            if (!user.managerName) { user.managerName = 'System Admin'; needsSave = true; }
+            if (!user.fplTeamId) { user.fplTeamId = '0'; needsSave = true; }
+            
             const isMatch = await bcrypt.compare(adminPassword, user.passwordHash);
             if (!isMatch) {
                 user.passwordHash = await bcrypt.hash(adminPassword, 10);
-                await user.save();
+                needsSave = true;
             }
             if (!user.isAdmin) {
                 user.isAdmin = true;
+                needsSave = true;
+            }
+            if (needsSave) {
                 await user.save();
             }
         }
@@ -491,5 +509,4 @@ router.post('/admin-login', async (req, res) => {
         res.status(500).json({ success: false, message: error.message });
     }
 });
-
 module.exports = router;
