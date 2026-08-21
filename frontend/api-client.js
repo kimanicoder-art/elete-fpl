@@ -181,15 +181,15 @@ class EliteFPLAPI {
     }
 
     async overrideUser(userId) {
-        return this.request(`/users/${userId}/override`, { method: 'PUT' });
+        return this.request(`/admin/users/${userId}/override`, { method: 'PUT' });
     }
 
     async clearUserDebt(userId) {
-        return this.request(`/users/${userId}/clear-debt`, { method: 'PUT' });
+        return this.request(`/admin/users/${userId}/clear-debt`, { method: 'PUT' });
     }
 
     async toggleVIP(userId) {
-        return this.request(`/users/${userId}/toggle-vip`, { method: 'PUT' });
+        return this.request(`/admin/users/${userId}/toggle-vip`, { method: 'PUT' });
     }
 
     // ============================================
@@ -298,6 +298,13 @@ class EliteFPLAPI {
 
     async getAdminUsers() {
         return this.request('/admin/users');
+    }
+
+    async clearAnnouncement() {
+        return this.request('/admin/settings', {
+            method: 'PUT',
+            body: { announcement: '' }
+        });
     }
 
     // ============================================

@@ -291,6 +291,7 @@
         // STATE
         // ============================================
         let currentSettings = null;
+        let cachedAdminUsers = [];
 
         // ============================================
         // TOAST
@@ -347,11 +348,18 @@
             if (currentSettings.deadline) {
                 document.getElementById('currentDeadlineDisplay').textContent = 'Current Deadline: ' + new Date(currentSettings.deadline).toLocaleString();
             }
-            if (currentSettings.announcement) {
-                document.getElementById('globalAnnouncement').value = currentSettings.announcement;
+
+            document.getElementById('globalAnnouncement').value = currentSettings.announcement || '';
+            document.getElementById('postponedMessage').value = currentSettings.postponedMatches || '';
+
+            if (currentSettings.currentMonth) {
+                document.getElementById('monthSelect').value = currentSettings.currentMonth;
+                const selected = document.getElementById('monthSelect').options[document.getElementById('monthSelect').selectedIndex];
+                document.getElementById('currentMonthLabel').textContent = selected.text;
+                document.getElementById('currentMonthFeeLabel').textContent = selected.getAttribute('data-fee');
             }
-            if (currentSettings.postponedMatches) {
-                document.getElementById('postponedMessage').value = currentSettings.postponedMatches;
+            if (currentSettings.monthlyDeadline) {
+                document.getElementById('currentMonthlyDeadline').textContent = new Date(currentSettings.monthlyDeadline).toLocaleDateString();
             }
         }
 
@@ -405,7 +413,7 @@
             const deadline = document.getElementById('customDeadline').value;
             if (deadline) {
                 try {
-                    const result = await api.updateSettings({ deadline: new Date(deadline) });
+                    const result = await api.updateSettings({ deadline: new Date(deadline).toISOString() });
                     if (result.success) {
                         currentSettings = result.settings;
                         updateAdminUI();
@@ -457,12 +465,10 @@
             try {
                 const result = await api.clearAnnouncement();
                 if (result.success) {
+                    currentSettings.announcement = '';
+                    updateAdminUI();
                     showToast('✅ Announcement cleared');
                     document.getElementById('globalAnnouncement').value = '';
-                    if (result.settings) {
-                        currentSettings = result.settings;
-                        updateAdminUI();
-                    }
                 } else {
                     showToast('❌ ' + (result.message || 'Failed to clear'));
                 }
@@ -507,18 +513,40 @@
         // ============================================
         // MONTHLY
         // ============================================
-        function updateMonthFee() {
+        async function updateMonthFee() {
             const select = document.getElementById('monthSelect');
             const selected = select.options[select.selectedIndex];
-            document.getElementById('currentMonthLabel').textContent = selected.text;
-            document.getElementById('currentMonthFeeLabel').textContent = selected.getAttribute('data-fee');
+            const month = select.value;
+            const fee = selected.getAttribute('data-fee');
+
+            try {
+                const result = await api.updateSettings({ currentMonth: month, monthlyFee: parseInt(fee) });
+                if (result.success) {
+                    currentSettings = result.settings;
+                    document.getElementById('currentMonthLabel').textContent = selected.text;
+                    document.getElementById('currentMonthFeeLabel').textContent = fee;
+                    showToast('📆 Month updated to ' + selected.text);
+                }
+            } catch (error) {
+                showToast('❌ Failed to update month');
+            }
         }
 
-        function setMonthlyDeadline() {
+        async function setMonthlyDeadline() {
             const deadline = document.getElementById('monthlyDeadline').value;
             if (deadline) {
-                document.getElementById('currentMonthlyDeadline').textContent = new Date(deadline).toLocaleDateString();
-                showToast('📆 Monthly deadline set');
+                try {
+                    const result = await api.updateSettings({ monthlyDeadline: new Date(deadline).toISOString() });
+                    if (result.success) {
+                        currentSettings = result.settings;
+                        document.getElementById('currentMonthlyDeadline').textContent = new Date(deadline).toLocaleDateString();
+                        showToast('📆 Monthly deadline set');
+                    }
+                } catch (error) {
+                    showToast('❌ Failed to set deadline');
+                }
+            } else {
+                showToast('⚠️ Please select a date and time');
             }
         }
 
@@ -585,6 +613,8 @@
             api.getAdminUsers().then(result => {
                 if (result.success && result.users) {
                     const users = result.users;
+                    cachedAdminUsers = users;
+
                     if (users.length === 0) {
                         tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px; color:#999;">No users found</td></tr>';
                         return;
@@ -663,85 +693,79 @@
             }
         }
 
-        async function showUserDetails(userId) {
-            try {
-                const result = await api.getUserDetails(userId);
-                if (result.success && result.user) {
-                    const u = result.user;
-                    const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'N/A';
-                    const missedGW = (u.missedGameweeks || []).length;
-                    const missedMo = (u.missedMonths || []).length;
-                    const monthlyPaid = Object.keys(u.monthlyPayments || {}).length;
-                    const gwPaid = Object.keys(u.gameweekPayments || {}).length;
-
-                    let html = `
-                    <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid #e2e8f0;">
-                        <div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#1e6f5c,#2d8a6e);display:flex;align-items:center;justify-content:center;color:white;font-size:1.5rem;font-weight:700;">
-                            ${(u.firstName || 'U').charAt(0)}${(u.lastName || '').charAt(0)}
-                        </div>
-                        <div>
-                            <h3 style="margin:0;font-size:1.2rem;color:#1e293b;">${u.firstName || ''} ${u.lastName || ''}</h3>
-                            <p style="margin:4px 0 0;color:#64748b;font-size:0.85rem;">${u.email || ''}</p>
-                        </div>
-                        <div style="margin-left:auto;text-align:right;">
-                            ${u.isAdmin ? '<span style="background:#1e6f5c;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;">ADMIN</span>' : ''}
-                            ${u.vipActive ? '<span style="background:#f59e0b;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;margin-left:4px;">VIP</span>' : ''}
-                            ${u.suspended ? '<span style="background:#dc2626;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;margin-left:4px;">SUSPENDED</span>' : ''}
-                        </div>
-                    </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
-                        <div style="background:#f8fafc;padding:12px;border-radius:10px;">
-                            <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Phone</p>
-                            <p style="margin:0;font-weight:600;">${u.phoneNumber || 'N/A'}</p>
-                        </div>
-                        <div style="background:#f8fafc;padding:12px;border-radius:10px;">
-                            <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Joined</p>
-                            <p style="margin:0;font-weight:600;">${created}</p>
-                        </div>
-                        <div style="background:#f8fafc;padding:12px;border-radius:10px;">
-                            <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">FPL Team</p>
-                            <p style="margin:0;font-weight:600;">${u.fplTeamName || 'N/A'}</p>
-                            <p style="margin:2px 0 0;color:#64748b;font-size:0.75rem;">ID: ${u.fplTeamId || 'N/A'}</p>
-                        </div>
-                        <div style="background:#f8fafc;padding:12px;border-radius:10px;">
-                            <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Manager</p>
-                            <p style="margin:0;font-weight:600;">${u.managerName || 'N/A'}</p>
-                            <p style="margin:2px 0 0;color:#64748b;font-size:0.75rem;">${u.fplVerified ? '✅ Verified' : '⚠️ Manual entry'}</p>
-                        </div>
-                    </div>
-                    <div style="background:#f8fafc;padding:14px;border-radius:10px;margin-bottom:12px;">
-                        <h4 style="margin:0 0 10px;color:#1e293b;font-size:0.9rem;">💰 Payment History</h4>
-                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;text-align:center;">
-                            <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#1e6f5c;">${monthlyPaid}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">Months Paid</p></div>
-                            <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#1e6f5c;">${gwPaid}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">GWs Paid</p></div>
-                            <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#dc2626;">${missedMo}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">Months Missed</p></div>
-                            <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#dc2626;">${missedGW}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">GWs Missed</p></div>
-                        </div>
-                    </div>`;
-
-                    if (missedGW > 0) {
-                        html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Gameweeks: ${u.missedGameweeks.join(', ')}</p></div>`;
-                    }
-                    if (missedMo > 0) {
-                        html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Months: ${u.missedMonths.join(', ')}</p></div>`;
-                    }
-
-                    html += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-                        <button onclick="overrideUser('${u._id}'); closeModal();" style="background:#1e6f5c;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Override</button>
-                        <button onclick="clearUserDebt('${u._id}'); closeModal();" style="background:#f59e0b;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Clear Debt</button>
-                        <button onclick="toggleVIP('${u._id}'); closeModal();" style="background:#8b5cf6;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Toggle VIP</button>
-                    </div>`;
-
-                    document.getElementById('modalTitle').innerHTML = '👤 User Details';
-                    document.getElementById('modalBody').innerHTML = html;
-                    openModal();
-                } else {
-                    showToast('❌ Failed to load user details');
-                }
-            } catch (e) {
-                console.error(e);
-                showToast('❌ Error loading user details');
+        function showUserDetails(userId) {
+            const u = cachedAdminUsers.find(user => user._id === userId);
+            if (!u) {
+                showToast('❌ User not found');
+                return;
             }
+
+            const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'N/A';
+            const missedGW = (u.missedGameweeks || []).length;
+            const missedMo = (u.missedMonths || []).length;
+            const monthlyPaid = Object.keys(u.monthlyPaidMonths || {}).length;
+            const gwPaid = Object.keys(u.gameweekPaid || {}).length;
+
+            let html = `
+            <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid #e2e8f0;">
+                <div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#1e6f5c,#2d8a6e);display:flex;align-items:center;justify-content:center;color:white;font-size:1.5rem;font-weight:700;">
+                    ${(u.username || 'U').charAt(0)}
+                </div>
+                <div>
+                    <h3 style="margin:0;font-size:1.2rem;color:#1e293b;">${u.username || 'Unknown'}</h3>
+                    <p style="margin:4px 0 0;color:#64748b;font-size:0.85rem;">${u.email || ''}</p>
+                </div>
+                <div style="margin-left:auto;text-align:right;">
+                    ${u.isAdmin ? '<span style="background:#1e6f5c;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;">ADMIN</span>' : ''}
+                    ${u.vipActive ? '<span style="background:#f59e0b;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;margin-left:4px;">VIP</span>' : ''}
+                    ${u.suspended ? '<span style="background:#dc2626;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;margin-left:4px;">SUSPENDED</span>' : ''}
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+                <div style="background:#f8fafc;padding:12px;border-radius:10px;">
+                    <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Phone</p>
+                    <p style="margin:0;font-weight:600;">${u.phoneNumber || 'N/A'}</p>
+                </div>
+                <div style="background:#f8fafc;padding:12px;border-radius:10px;">
+                    <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Joined</p>
+                    <p style="margin:0;font-weight:600;">${created}</p>
+                </div>
+                <div style="background:#f8fafc;padding:12px;border-radius:10px;">
+                    <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">FPL Team</p>
+                    <p style="margin:0;font-weight:600;">${u.fplTeamName || 'N/A'}</p>
+                    <p style="margin:2px 0 0;color:#64748b;font-size:0.75rem;">ID: ${u.fplTeamId || 'N/A'}</p>
+                </div>
+                <div style="background:#f8fafc;padding:12px;border-radius:10px;">
+                    <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Surname</p>
+                    <p style="margin:0;font-weight:600;">${u.surname || 'N/A'}</p>
+                </div>
+            </div>
+            <div style="background:#f8fafc;padding:14px;border-radius:10px;margin-bottom:12px;">
+                <h4 style="margin:0 0 10px;color:#1e293b;font-size:0.9rem;">💰 Payment History</h4>
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;text-align:center;">
+                    <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#1e6f5c;">${monthlyPaid}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">Months Paid</p></div>
+                    <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#1e6f5c;">${gwPaid}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">GWs Paid</p></div>
+                    <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#dc2626;">${missedMo}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">Months Missed</p></div>
+                    <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#dc2626;">${missedGW}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">GWs Missed</p></div>
+                </div>
+            </div>`;
+
+            if (missedGW > 0) {
+                html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Gameweeks: ${u.missedGameweeks.join(', ')}</p></div>`;
+            }
+            if (missedMo > 0) {
+                html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Months: ${u.missedMonths.join(', ')}</p></div>`;
+            }
+
+            html += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                <button onclick="overrideUser('${u._id}'); closeModal();" style="background:#1e6f5c;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Override</button>
+                <button onclick="clearUserDebt('${u._id}'); closeModal();" style="background:#f59e0b;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Clear Debt</button>
+                <button onclick="toggleVIP('${u._id}'); closeModal();" style="background:#8b5cf6;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Toggle VIP</button>
+            </div>`;
+
+            document.getElementById('modalTitle').innerHTML = '👤 User Details';
+            document.getElementById('modalBody').innerHTML = html;
+            openModal();
         }
 
         // ============================================

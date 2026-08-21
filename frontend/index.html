@@ -655,52 +655,58 @@
             }
         }
 
-        function applyAdminSettings() {
-            if (!adminSettingsFromAPI) return;
-            
-            if (adminSettingsFromAPI.currentGameweek) {
-                document.getElementById('gwNumber').textContent = adminSettingsFromAPI.currentGameweek;
-                adminSettings.gameweek.number = adminSettingsFromAPI.currentGameweek;
+       function applyAdminSettings() {
+           if (!adminSettingsFromAPI) return;
+    
+           if (adminSettingsFromAPI.currentGameweek) {
+               document.getElementById('gwNumber').textContent = adminSettingsFromAPI.currentGameweek;
+               adminSettings.gameweek.number = adminSettingsFromAPI.currentGameweek;
             }
-            
+    
             const entriesOpen = adminSettingsFromAPI.entriesOpen !== false;
             const payBtn = document.getElementById('payGWBtn');
             const entriesClosedMsg = document.getElementById('entriesClosedMsg');
             const timerStatus = document.getElementById('timerStatus');
-            
+    
             if (!entriesOpen) {
-                payBtn.disabled = true;
-                entriesClosedMsg.style.display = 'block';
-                timerStatus.textContent = '🔒 ENTRY CLOSED';
+               payBtn.disabled = true;
+               entriesClosedMsg.style.display = 'block';
+               timerStatus.textContent = '🔒 ENTRY CLOSED';
             } else {
                 entriesClosedMsg.style.display = 'none';
                 timerStatus.textContent = '⏳ ENTRY OPEN';
             }
-            adminSettings.gameweek.entriesOpen = entriesOpen;
-            
+           adminSettings.gameweek.entriesOpen = entriesOpen;
+    
             if (adminSettingsFromAPI.deadline) {
-                adminSettings.gameweek.deadline = adminSettingsFromAPI.deadline;
+              adminSettings.gameweek.deadline = adminSettingsFromAPI.deadline; 
             }
-            
-            if (adminSettingsFromAPI.announcement) {
-                const div = document.getElementById('adminAnnouncement');
-                div.innerHTML = `<i class="fas fa-bullhorn"></i> <strong>Admin Announcement:</strong> ${adminSettingsFromAPI.announcement}`;
-                div.style.display = 'block';
-                adminSettings.announcement = adminSettingsFromAPI.announcement;
+    
+           const annDiv = document.getElementById('adminAnnouncement');
+           if (adminSettingsFromAPI.announcement) {
+             annDiv.innerHTML = `<i class="fas fa-bullhorn"></i> <strong>Admin Announcement:</strong> ${adminSettingsFromAPI.announcement}`;
+             annDiv.style.display = 'block';
+             adminSettings.announcement = adminSettingsFromAPI.announcement;
+            } else {
+             annDiv.style.display = 'none';
+             adminSettings.announcement = '';
+          }
+    
+          const postDiv = document.getElementById('postponedAlert');
+          if (adminSettingsFromAPI.postponedMatches) {
+             postDiv.innerHTML = `<i class="fas fa-clock"></i> <strong>Postponed:</strong> ${adminSettingsFromAPI.postponedMatches}`;
+             postDiv.style.display = 'block';
+              adminSettings.postponedMatches = adminSettingsFromAPI.postponedMatches;
+            } else {
+             postDiv.style.display = 'none';
+             adminSettings.postponedMatches = '';
             }
-            
-            if (adminSettingsFromAPI.postponedMatches) {
-                const div = document.getElementById('postponedAlert');
-                div.innerHTML = `<i class="fas fa-clock"></i> <strong>Postponed:</strong> ${adminSettingsFromAPI.postponedMatches}`;
-                div.style.display = 'block';
-                adminSettings.postponedMatches = adminSettingsFromAPI.postponedMatches;
+    
+          if (adminSettingsFromAPI.currentMonth) {
+              adminSettings.monthly.currentMonth = adminSettingsFromAPI.currentMonth;
             }
-            
-            if (adminSettingsFromAPI.currentMonth) {
-                adminSettings.monthly.currentMonth = adminSettingsFromAPI.currentMonth;
-            }
-            if (adminSettingsFromAPI.monthlyDeadline) {
-                adminSettings.monthly.deadline = adminSettingsFromAPI.monthlyDeadline;
+          if (adminSettingsFromAPI.monthlyDeadline) {
+              adminSettings.monthly.deadline = adminSettingsFromAPI.monthlyDeadline;
             }
         }
 
