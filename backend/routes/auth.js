@@ -7,6 +7,11 @@ const { sendVerificationEmail, sendOTPEmail, sendWelcomeEmail, sendPasswordReset
 
 const router = express.Router();
 
+// Hard-check JWT_SECRET at startup
+if (!process.env.JWT_SECRET) {
+    console.error('FATAL: JWT_SECRET is not set in environment variables');
+}
+
 // ============================================
 // REGISTER
 // ============================================
@@ -18,7 +23,6 @@ router.post('/register', async (req, res) => {
             return res.status(400).json({ success: false, message: 'All fields are required' });
         }
 
-        // Normalize fplTeamId to string for consistent comparison
         const normalizedFplTeamId = String(fplTeamId).trim();
 
         const existingUser = await User.findOne({ 
@@ -53,7 +57,6 @@ router.post('/register', async (req, res) => {
 
         await user.save();
 
-        // ✅ Send emails — don't let email failure crash registration
         try {
             await sendWelcomeEmail(user.email, user.firstName);
         } catch (emailErr) {
@@ -110,7 +113,6 @@ router.get('/verify', async (req, res) => {
         user.verificationTokenExpiry = null;
         await user.save();
 
-        // ✅ Redirect to login page with success flag
         res.redirect(`${process.env.APP_URL}/login.html?verified=true`);
 
     } catch (error) {
@@ -220,8 +222,8 @@ router.post('/verify-otp', async (req, res) => {
                 lastName: user.lastName,
                 isAdmin: user.isAdmin || false
             },
-            process.env.JWT_SECRET || 'secret',
-            { expiresIn: '12h' }
+            process.env.JWT_SECRET,
+            { expiresIn: '7d' }
         );
 
         const now = new Date();
@@ -304,7 +306,7 @@ router.get('/me', async (req, res) => {
         }
 
         const token = authHeader.split(' ')[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret');
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
         const user = await User.findById(decoded.userId)
             .select('-passwordHash -otpHash -verificationToken -resetOtpHash');
@@ -312,6 +314,10 @@ router.get('/me', async (req, res) => {
         if (!user) {
             return res.status(404).json({ success: false, message: 'User not found' });
         }
+
+        // Convert Mongoose Maps to plain objects for JSON serialization
+        const gameweekPaid = user.gameweekPaid ? Object.fromEntries(user.gameweekPaid) : {};
+        const monthlyPaidMonths = user.monthlyPaidMonths ? Object.fromEntries(user.monthlyPaidMonths) : {};
 
         res.json({
             success: true,
@@ -328,17 +334,24 @@ router.get('/me', async (req, res) => {
                 isEmailVerified: user.isEmailVerified,
                 vipActive: user.vipActive || false,
                 restricted: user.restricted || false,
-                suspended: user.suspended || false
+                suspended: user.suspended || false,
+                gameweekPaid,
+                monthlyPaidMonths,
+                missedGameweeks: user.missedGameweeks || [],
+                missedMonths: user.missedMonths || []
             }
         });
     } catch (error) {
-        console.error('Get me error:', error);
+        if (error.name === 'TokenExpiredError') {
+            return res.status(401).json({ success: false, message: 'Token expired, please log in again' });
+        }
+        console.error('Get me error:', error.message);
         res.status(401).json({ success: false, message: 'Invalid token' });
     }
 });
 
 // ============================================
-// FORGOT PASSWORD (send reset code)
+// FORGOT PASSWORD
 // ============================================
 router.post('/forgot-password', async (req, res) => {
     try {
@@ -349,7 +362,6 @@ router.post('/forgot-password', async (req, res) => {
 
         const user = await User.findOne({ email: email.toLowerCase().trim() });
         if (!user) {
-            // Don't reveal if email exists
             return res.json({ success: true, message: 'If an account exists, a reset code has been sent' });
         }
 
@@ -357,7 +369,7 @@ router.post('/forgot-password', async (req, res) => {
         const otpHash = await bcrypt.hash(otp.toString(), 10);
 
         user.resetOtpHash = otpHash;
-        user.resetOtpExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+        user.resetOtpExpiry = new Date(Date.now() + 10 * 60 * 1000);
         await user.save();
 
         try {
@@ -376,7 +388,7 @@ router.post('/forgot-password', async (req, res) => {
 });
 
 // ============================================
-// RESET PASSWORD (verify code + update)
+// RESET PASSWORD
 // ============================================
 router.post('/reset-password', async (req, res) => {
     try {
@@ -439,7 +451,6 @@ router.post('/admin-login', async (req, res) => {
         let user = await User.findOne({ email: 'admin@elite-fpl.com' });
 
         if (!user) {
-            // Create new admin user with ALL required fields
             user = new User({
                 firstName: 'Admin',
                 lastName: 'User',
@@ -457,7 +468,6 @@ router.post('/admin-login', async (req, res) => {
             });
             await user.save();
         } else {
-            // Fix existing admin user if missing required fields
             let needsSave = false;
             
             if (!user.firstName) { user.firstName = 'Admin'; needsSave = true; }
@@ -489,7 +499,7 @@ router.post('/admin-login', async (req, res) => {
                 firstName: user.firstName,
                 lastName: user.lastName
             },
-            process.env.JWT_SECRET || 'secret',
+            process.env.JWT_SECRET,
             { expiresIn: '7d' }
         );
 
@@ -509,4 +519,5 @@ router.post('/admin-login', async (req, res) => {
         res.status(500).json({ success: false, message: error.message });
     }
 });
+
 module.exports = router;
