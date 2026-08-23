@@ -11,15 +11,12 @@ const auth = async (req, res, next) => {
 
     const token = authHeader.replace('Bearer ', '').trim();
     
-    // Hard fail if JWT_SECRET is missing — don't use a fallback
     if (!process.env.JWT_SECRET) {
-      console.error('FATAL: JWT_SECRET not set in environment');
+      console.error('FATAL: JWT_SECRET not set');
       return res.status(500).json({ success: false, message: 'Server config error' });
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    
-    // Accept any common payload shape (login might use userId, id, or _id)
     const userId = decoded.userId || decoded.id || decoded._id;
     
     if (!userId) {
@@ -32,11 +29,11 @@ const auth = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'User not found' });
     }
 
-    // NOTE: Suspended users MUST still authenticate so they can pay to unsuspend.
-    // Individual routes check suspension for non-payment actions if needed.
+    // ✅ REMOVED: Suspended check. Suspended users MUST be able to pay.
     req.user = user;
     req.token = token;
     next();
+    
   } catch (error) {
     if (error.name === 'TokenExpiredError') {
       return res.status(401).json({ success: false, message: 'Token expired, please log in again' });
