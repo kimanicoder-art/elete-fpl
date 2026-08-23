@@ -9,7 +9,7 @@ const userSchema = new mongoose.Schema({
     passwordHash: { type: String, required: true },
 
     // FPL Info
-    fplTeamId: { type: String, required: true },  // ✅ Changed to String, removed unique
+    fplTeamId: { type: String, required: true },
     fplTeamName: { type: String, required: true },
     managerName: { type: String },
 
@@ -23,21 +23,28 @@ const userSchema = new mongoose.Schema({
     otpExpiry: { type: Date },
     otpUsed: { type: Boolean, default: false },
 
-    // Reset password OTP (separate from login)
+    // Reset password OTP
     resetOtpHash: { type: String, default: null },
     resetOtpExpiry: { type: Date, default: null },
 
     // Admin
     isAdmin: { type: Boolean, default: false },
 
-    // Payments (for later)
-    monthlyPayments: { type: Map, of: Object, default: {} },
-    gameweekPayments: { type: Map, of: Object, default: {} },
+    // Payment tracking (used by PayHero callback)
+    gameweekPaid: { type: Map, of: Boolean, default: () => new Map() },
+    monthlyPaidMonths: { type: Map, of: Boolean, default: () => new Map() },
     missedGameweeks: { type: [Number], default: [] },
     missedMonths: { type: [String], default: [] },
     restricted: { type: Boolean, default: false },
     suspended: { type: Boolean, default: false },
     vipActive: { type: Boolean, default: false },
+
+    // Admin override (so manual unsuspends survive logout)
+    _manualOverride: { type: Boolean, default: false },
+
+    // Legacy (keep for now)
+    monthlyPayments: { type: Map, of: Object, default: {} },
+    gameweekPayments: { type: Map, of: Object, default: {} },
 
     // Timestamps
     createdAt: { type: Date, default: Date.now },

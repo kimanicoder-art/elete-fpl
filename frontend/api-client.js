@@ -196,36 +196,15 @@ class EliteFPLAPI {
     // PAYMENT ENDPOINTS
     // ============================================
     
-    // ✅ NEW: Generic M-Pesa STK push (used by payment modal)
-    async initiatePayment(data) {
-        return this.request('/payments/mpesa', {
-            method: 'POST',
-            body: data
-        });
-    }
+       // ============================================
+       // ============================================
+    // PAYMENT ENDPOINTS (PayHero — Direct Pay)
+    // ============================================
 
-    async payGameweek(gameweek) {
-        return this.request('/payments/gameweek', {
+    async pay(phone, amount, type, metadata = {}) {
+        return this.request('/payments/pay', {
             method: 'POST',
-            body: { gameweek }
-        });
-    }
-
-    async payMonthly(month) {
-        return this.request('/payments/monthly', {
-            method: 'POST',
-            body: { month }
-        });
-    }
-
-    async payVIP() {
-        return this.request('/payments/vip', { method: 'POST' });
-    }
-
-    async payCatchUp(items) {
-        return this.request('/payments/catchup', {
-            method: 'POST',
-            body: { items }
+            body: { phone, amount, type, ...metadata }
         });
     }
 
