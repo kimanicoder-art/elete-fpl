@@ -22,7 +22,6 @@ async function getSettings() {
     }
     return settings;
   } catch (e) {
-    // Settings model doesn't exist - return defaults
     return {
       currentGameweek: 1,
       currentMonth: 'august',
@@ -38,14 +37,13 @@ async function getSettings() {
 }
 
 // ============================================
-// GET ADMIN DASHBOARD STATS
+// GET ADMIN DASHBOARD STATS (admin only)
 // ============================================
 router.get('/dashboard', auth, adminOnly, async (req, res) => {
   try {
     const users = await User.find();
     const settings = await getSettings();
 
-    // Try to get transactions if model exists
     let totalRevenue = 0;
     let gwPaid = 0;
     let monthPaid = 0;
@@ -77,9 +75,9 @@ router.get('/dashboard', auth, adminOnly, async (req, res) => {
 });
 
 // ============================================
-// GET SETTINGS
+// GET SETTINGS — ANY AUTHENTICATED USER CAN READ
 // ============================================
-router.get('/settings', auth, adminOnly, async (req, res) => {
+router.get('/settings', auth, async (req, res) => {
   try {
     const settings = await getSettings();
     res.json({ success: true, settings });
@@ -90,13 +88,12 @@ router.get('/settings', auth, adminOnly, async (req, res) => {
 });
 
 // ============================================
-// GET ALL USERS
+// GET ALL USERS (admin only)
 // ============================================
 router.get('/users', auth, adminOnly, async (req, res) => {
   try {
     const users = await User.find().select('-passwordHash -otpHash -verificationToken -resetOtpHash');
     
-    // Format users to match frontend expectations
     const formattedUsers = users.map(u => ({
       _id: u._id,
       username: u.firstName + ' ' + u.lastName,
@@ -112,8 +109,8 @@ router.get('/users', auth, adminOnly, async (req, res) => {
       vipActive: u.vipActive,
       missedGameweeks: u.missedGameweeks || [],
       missedMonths: u.missedMonths || [],
-      monthlyPaidMonths: u.monthlyPayments || {},
-      gameweekPaid: u.gameweekPayments || {},
+      monthlyPaidMonths: u.monthlyPaidMonths ? Object.fromEntries(u.monthlyPaidMonths) : {},
+      gameweekPaid: u.gameweekPaid ? Object.fromEntries(u.gameweekPaid) : {},
       createdAt: u.createdAt
     }));
 
@@ -125,13 +122,12 @@ router.get('/users', auth, adminOnly, async (req, res) => {
 });
 
 // ============================================
-// UPDATE SETTINGS
+// UPDATE SETTINGS (admin only)
 // ============================================
 router.put('/settings', auth, adminOnly, async (req, res) => {
   try {
     let settings = await getSettings();
     
-    // If it's a Mongoose document, update and save
     if (settings.save) {
       Object.keys(req.body).forEach(key => {
         if (key !== '_id') settings[key] = req.body[key];
@@ -148,7 +144,7 @@ router.put('/settings', auth, adminOnly, async (req, res) => {
 });
 
 // ============================================
-// USER ACTIONS
+// USER ACTIONS (admin only)
 // ============================================
 router.put('/users/:id/override', auth, adminOnly, async (req, res) => {
   try {
@@ -195,7 +191,7 @@ router.put('/users/:id/toggle-vip', auth, adminOnly, async (req, res) => {
 });
 
 // ============================================
-// ANNOUNCEMENTS
+// ANNOUNCEMENTS (admin only)
 // ============================================
 router.post('/announcement', auth, adminOnly, async (req, res) => {
   try {
