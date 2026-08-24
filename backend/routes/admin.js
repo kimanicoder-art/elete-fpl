@@ -37,7 +37,7 @@ async function getSettings() {
 }
 
 // ============================================
-// GET ADMIN DASHBOARD STATS (admin only)
+// GET ADMIN DASHBOARD STATS
 // ============================================
 router.get('/dashboard', auth, adminOnly, async (req, res) => {
   try {
@@ -48,13 +48,13 @@ router.get('/dashboard', auth, adminOnly, async (req, res) => {
     let gwPaid = 0;
     let monthPaid = 0;
     try {
-      const Transaction = require('../models/Transaction');
-      const transactions = await Transaction.find({ status: 'completed' });
-      totalRevenue = transactions.reduce((sum, t) => sum + (t.amount || 0), 0);
-      gwPaid = transactions.filter(t => t.type === 'gameweek').length;
-      monthPaid = transactions.filter(t => t.type === 'monthly').length;
+      const Payment = require('../models/Payment');
+      const payments = await Payment.find({ status: 'completed' });
+      totalRevenue = payments.reduce((sum, t) => sum + (t.amount || 0), 0);
+      gwPaid = payments.filter(t => t.type === 'gameweek').length;
+      monthPaid = payments.filter(t => t.type === 'monthly').length;
     } catch (e) {
-      // Transaction model doesn't exist yet
+      // Payment model might not exist yet
     }
 
     res.json({
@@ -94,25 +94,47 @@ router.get('/users', auth, adminOnly, async (req, res) => {
   try {
     const users = await User.find().select('-passwordHash -otpHash -verificationToken -resetOtpHash');
     
-    const formattedUsers = users.map(u => ({
-      _id: u._id,
-      username: u.firstName + ' ' + u.lastName,
-      surname: u.lastName,
-      fplTeamName: u.fplTeamName,
-      fplTeamId: u.fplTeamId,
-      email: u.email,
-      phoneNumber: u.phoneNumber,
-      isAdmin: u.isAdmin,
-      isEmailVerified: u.isEmailVerified,
-      suspended: u.suspended,
-      restricted: u.restricted,
-      vipActive: u.vipActive,
-      missedGameweeks: u.missedGameweeks || [],
-      missedMonths: u.missedMonths || [],
-      monthlyPaidMonths: u.monthlyPaidMonths ? Object.fromEntries(u.monthlyPaidMonths) : {},
-      gameweekPaid: u.gameweekPaid ? Object.fromEntries(u.gameweekPaid) : {},
-      createdAt: u.createdAt
-    }));
+    const formattedUsers = users.map(u => {
+      // Defensive: handle Mongoose Maps, plain objects, or missing fields
+      let gwp = {};
+      let mpm = {};
+      
+      try {
+        if (u.gameweekPaid && typeof u.gameweekPaid.entries === 'function') {
+          gwp = Object.fromEntries(u.gameweekPaid);
+        } else if (u.gameweekPaid && typeof u.gameweekPaid === 'object') {
+          gwp = u.gameweekPaid;
+        }
+      } catch(e) { gwp = {}; }
+      
+      try {
+        if (u.monthlyPaidMonths && typeof u.monthlyPaidMonths.entries === 'function') {
+          mpm = Object.fromEntries(u.monthlyPaidMonths);
+        } else if (u.monthlyPaidMonths && typeof u.monthlyPaidMonths === 'object') {
+          mpm = u.monthlyPaidMonths;
+        }
+      } catch(e) { mpm = {}; }
+
+      return {
+        _id: u._id,
+        username: u.firstName + ' ' + u.lastName,
+        surname: u.lastName,
+        fplTeamName: u.fplTeamName,
+        fplTeamId: u.fplTeamId,
+        email: u.email,
+        phoneNumber: u.phoneNumber,
+        isAdmin: u.isAdmin,
+        isEmailVerified: u.isEmailVerified,
+        suspended: u.suspended,
+        restricted: u.restricted,
+        vipActive: u.vipActive,
+        missedGameweeks: u.missedGameweeks || [],
+        missedMonths: u.missedMonths || [],
+        monthlyPaidMonths: mpm,
+        gameweekPaid: gwp,
+        createdAt: u.createdAt
+      };
+    });
 
     res.json({ success: true, users: formattedUsers });
   } catch (error) {
@@ -139,6 +161,58 @@ router.put('/settings', auth, adminOnly, async (req, res) => {
     res.json({ success: true, settings });
   } catch (error) {
     console.error('Update settings error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ============================================
+// GAMEWEEK MANAGEMENT (admin only)
+// ============================================
+router.put('/gameweek/switch', auth, adminOnly, async (req, res) => {
+  try {
+    const { gameweek } = req.body;
+    if (!gameweek) return res.status(400).json({ success: false, message: 'Gameweek number required' });
+    
+    let settings = await getSettings();
+    if (settings.save) {
+      settings.currentGameweek = gameweek;
+      await settings.save();
+    }
+    res.json({ success: true, message: `Gameweek switched to ${gameweek}`, currentGameweek: gameweek });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.put('/gameweek/timer', auth, adminOnly, async (req, res) => {
+  try {
+    const { action, deadline } = req.body;
+    let settings = await getSettings();
+    
+    if (settings.save) {
+      if (action === 'start') settings.timerRunning = true;
+      if (action === 'stop') settings.timerRunning = false;
+      if (action === 'pause') settings.timerRunning = false;
+      if (deadline) settings.deadline = new Date(deadline);
+      await settings.save();
+    }
+    res.json({ success: true, message: `Timer ${action}`, settings });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.put('/entries', auth, adminOnly, async (req, res) => {
+  try {
+    const { open } = req.body;
+    let settings = await getSettings();
+    
+    if (settings.save) {
+      settings.entriesOpen = open;
+      await settings.save();
+    }
+    res.json({ success: true, entriesOpen: open });
+  } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 });
@@ -186,6 +260,56 @@ router.put('/users/:id/toggle-vip', auth, adminOnly, async (req, res) => {
     
     res.json({ success: true, vipActive: user.vipActive });
   } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ============================================
+// SYNC USER DEBT (called by frontend when deadline passes)
+// ============================================
+router.put('/users/:id/sync-debt', auth, async (req, res) => {
+  try {
+    const { missedGameweeks, missedMonths } = req.body;
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    
+    // Only allow users to sync their own debt (unless admin)
+    if (req.user._id.toString() !== req.params.id && !req.user.isAdmin) {
+      return res.status(403).json({ success: false, message: 'Not authorized' });
+    }
+
+    if (missedGameweeks !== undefined) {
+      user.missedGameweeks = [...new Set(missedGameweeks)].sort((a,b) => a - b);
+    }
+    if (missedMonths !== undefined) {
+      user.missedMonths = [...new Set(missedMonths)];
+    }
+
+    // Recalculate suspension
+    const gwDebt = (user.missedGameweeks || []).length;
+    const monthDebt = (user.missedMonths || []).length;
+    const MAX_GW_DEBT = 5;
+    const MAX_MONTH_DEBT = 2;
+
+    if (gwDebt >= MAX_GW_DEBT || monthDebt >= MAX_MONTH_DEBT) {
+      user.suspended = true;
+      user.restricted = true;
+    } else if (gwDebt === 0 && monthDebt === 0) {
+      user.suspended = false;
+      user.restricted = false;
+    }
+
+    await user.save();
+    
+    res.json({ 
+      success: true, 
+      message: 'Debt synced',
+      missedGameweeks: user.missedGameweeks,
+      missedMonths: user.missedMonths,
+      suspended: user.suspended
+    });
+  } catch (error) {
+    console.error('Sync debt error:', error);
     res.status(500).json({ success: false, message: error.message });
   }
 });

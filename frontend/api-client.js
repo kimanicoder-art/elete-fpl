@@ -196,8 +196,7 @@ class EliteFPLAPI {
     // PAYMENT ENDPOINTS
     // ============================================
     
-       // ============================================
-       // ============================================
+    // ============================================
     // PAYMENT ENDPOINTS (PayHero — Direct Pay)
     // ============================================
 
@@ -277,6 +276,14 @@ class EliteFPLAPI {
 
     async getAdminUsers() {
         return this.request('/admin/users');
+    }
+
+    // ✅ NEW: Sync debt for a specific user
+    async syncDebt(userId, missedGameweeks, missedMonths) {
+        return this.request(`/admin/users/${userId}/sync-debt`, {
+            method: 'PUT',
+            body: { missedGameweeks, missedMonths }
+        });
     }
 
     async clearAnnouncement() {
