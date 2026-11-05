@@ -13,6 +13,12 @@ const getBaseURL = () => {
 
 const API_BASE_URL = getBaseURL();
 
+// Escape text from users (names, team names, announcements) before putting it into innerHTML
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+window.escapeHtml = escapeHtml;
+
 // ============================================
 // MAIN API CLIENT CLASS
 // ============================================
@@ -172,10 +178,6 @@ class EliteFPLAPI {
     // ============================================
     // USER ENDPOINTS
     // ============================================
-    async getAllUsers() {
-        return this.request('/users');
-    }
-
     async getDebtStatus() {
         return this.request('/users/debt-status');
     }
@@ -200,11 +202,16 @@ class EliteFPLAPI {
     // PAYMENT ENDPOINTS (PayHero — Direct Pay)
     // ============================================
 
-    async pay(phone, amount, type, metadata = {}) {
+    // The server works out the amount; options.debtType ('all' | 'gw' | 'monthly') is for catch-up payments
+    async pay(phone, type, options = {}) {
         return this.request('/payments/pay', {
             method: 'POST',
-            body: { phone, amount, type, ...metadata }
+            body: { phone, type, ...options }
         });
+    }
+
+    async checkPayment(paymentId) {
+        return this.request(`/payments/${paymentId}/check`, { method: 'POST' });
     }
 
     async getPaymentHistory() {
@@ -365,6 +372,22 @@ class EliteFPLAPI {
 
     async getAdminTransactions() {
         return this.request('/admin/transactions');
+    }
+
+    async getAdminPayments(filters = {}) {
+        const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
+        return this.request('/admin/payments' + (query ? '?' + query : ''));
+    }
+
+    async recheckPayment(paymentId) {
+        return this.request(`/admin/payments/${paymentId}/recheck`, { method: 'POST' });
+    }
+
+    async approvePayment(paymentId, receipt) {
+        return this.request(`/admin/payments/${paymentId}/approve`, {
+            method: 'POST',
+            body: { receipt }
+        });
     }
 
     // ============================================

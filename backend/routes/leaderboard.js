@@ -2,21 +2,27 @@ const express = require('express');
 const axios = require('axios');
 const User = require('../models/User');
 const Settings = require('../models/Settings');
+const { auth, adminOnly } = require('../middleware/auth');
 const router = express.Router();
+
+const PUBLIC_FIELDS = 'firstName lastName fplTeamName fplData vipActive monthlyPaidMonths';
+
+const membershipType = (u) => (u.vipActive ? 'vip' : 'standard');
+const members = () => User.find({ isAdmin: { $ne: true } }).select(PUBLIC_FIELDS);
 
 // Get gameweek leaderboard
 router.get('/gameweek/:number', async (req, res) => {
   try {
-    const users = await User.find().select('-password');
-    const leaderboard = users.map((u, i) => ({
-      position: i + 1,
+    const users = await members();
+    const leaderboard = users.map(u => ({
       username: u.username,
       fplTeamName: u.fplTeamName,
       points: u.fplData?.gameweekPoints || 0,
       totalPoints: u.fplData?.totalPoints || 0,
-      membershipType: u.membershipType,
-      prizePercent: i === 0 ? '45%' : i === 1 ? '27%' : i === 2 ? '18%' : ''
-    })).sort((a, b) => b.points - a.points).map((e, i) => ({ ...e, position: i + 1 }));
+      membershipType: membershipType(u)
+    }))
+      .sort((a, b) => b.points - a.points)
+      .map((e, i) => ({ ...e, position: i + 1, prizePercent: i === 0 ? '45%' : i === 1 ? '27%' : i === 2 ? '18%' : '' }));
 
     res.json({
       success: true,
@@ -26,25 +32,26 @@ router.get('/gameweek/:number', async (req, res) => {
       totalPool: users.length * 100
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('GW leaderboard error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
 // Get season leaderboard
 router.get('/season', async (req, res) => {
   try {
-    const users = await User.find().select('-password');
-    const leaderboard = users.map((u, i) => ({
-      position: i + 1,
+    const users = await members();
+    const leaderboard = users.map(u => ({
       username: u.username,
       fplTeamName: u.fplTeamName,
       totalPoints: u.fplData?.totalPoints || 0,
-      membershipType: u.membershipType
+      membershipType: membershipType(u)
     })).sort((a, b) => b.totalPoints - a.totalPoints).map((e, i) => ({ ...e, position: i + 1 }));
 
     res.json({ success: true, leaderboard });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Season leaderboard error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -52,12 +59,12 @@ router.get('/season', async (req, res) => {
 router.get('/monthly', async (req, res) => {
   try {
     const settings = await Settings.findOne() || await Settings.create({});
-    const users = await User.find().select('-password');
+    const users = await members();
 
     const leaderboard = users.map(u => ({
       username: u.username,
       fplTeamName: u.fplTeamName,
-      paid: u.membershipType === 'vip' || u.monthlyPayments.get(settings.currentMonth)
+      paid: u.vipActive || !!(u.monthlyPaidMonths && u.monthlyPaidMonths.get(settings.currentMonth))
     }));
 
     const paidCount = leaderboard.filter(u => u.paid).length;
@@ -70,17 +77,18 @@ router.get('/monthly', async (req, res) => {
       leaderboard
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Monthly leaderboard error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
-// FPL Sync - fetch live data from FPL API
-router.post('/fpl-sync', async (req, res) => {
+// FPL Sync - fetch live data from FPL API and store points on each member (admin only)
+router.post('/fpl-sync', auth, adminOnly, async (req, res) => {
   try {
     const settings = await Settings.findOne() || await Settings.create({});
     const leagueId = settings.fplLeagueId || process.env.FPL_LEAGUE_ID || '1200858';
 
-    const response = await axios.get(`https://fantasy.premierleague.com/api/leagues-classic/${leagueId}/standings/`, {
+    const response = await axios.get(`https://fantasy.premierleague.com/api/leagues-classic/${encodeURIComponent(leagueId)}/standings/`, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
       timeout: 10000
     });
@@ -89,7 +97,7 @@ router.post('/fpl-sync', async (req, res) => {
     let updated = 0;
 
     for (const entry of standings) {
-      const user = await User.findOne({ fplTeamId: entry.entry });
+      const user = await User.findOne({ fplTeamId: String(entry.entry) });
       if (user) {
         user.fplData = {
           totalPoints: entry.total,
@@ -104,7 +112,7 @@ router.post('/fpl-sync', async (req, res) => {
     res.json({ success: true, results: { updated, total: standings.length } });
   } catch (error) {
     console.error('FPL Sync Error:', error.message);
-    res.status(500).json({ success: false, message: 'FPL sync failed: ' + error.message });
+    res.status(500).json({ success: false, message: 'FPL sync failed' });
   }
 });
 

@@ -2,15 +2,30 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 const User = require('../models/User');
+const Settings = require('../models/Settings');
+const { normalizePhone } = require('../services/payhero');
+const { getSettings, applyDeadlines } = require('../services/debt');
 const { sendVerificationEmail, sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail } = require('../services/email');
 
 const router = express.Router();
+
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_CODE_ATTEMPTS = 5;        // wrong codes allowed before the code is thrown away
+const MAX_OTP_RESENDS = 3;          // resends allowed per login attempt
+const RESEND_COOLDOWN_MS = 60 * 1000;
+const OTP_SESSION_MS = 15 * 60 * 1000;
+const SESSION_LENGTH = '12h';
 
 // Hard-check JWT_SECRET at startup
 if (!process.env.JWT_SECRET) {
     console.error('FATAL: JWT_SECRET is not set in environment variables');
 }
+
+const generateCode = () => crypto.randomInt(100000, 1000000).toString();
+const isString = (v) => typeof v === 'string' && v.length > 0;
+const isEmail = (v) => isString(v) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
 // ============================================
 // REGISTER
@@ -19,18 +34,31 @@ router.post('/register', async (req, res) => {
     try {
         const { firstName, lastName, fplTeamId, fplTeamName, phoneNumber, email, password, managerName, fplVerified } = req.body;
 
-        if (!firstName || !lastName || !fplTeamId || !fplTeamName || !phoneNumber || !email || !password) {
+        if (![firstName, lastName, fplTeamName, phoneNumber, email, password].every(isString) || !fplTeamId) {
             return res.status(400).json({ success: false, message: 'All fields are required' });
+        }
+        if (!isEmail(email)) {
+            return res.status(400).json({ success: false, message: 'Please enter a valid email' });
+        }
+        if (password.length < MIN_PASSWORD_LENGTH) {
+            return res.status(400).json({ success: false, message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
+        }
+        const cleanPhone = normalizePhone(phoneNumber);
+        if (!cleanPhone) {
+            return res.status(400).json({ success: false, message: 'Enter a valid Kenyan phone number' });
         }
 
         const normalizedFplTeamId = String(fplTeamId).trim();
+        if (!/^\d{1,10}$/.test(normalizedFplTeamId)) {
+            return res.status(400).json({ success: false, message: 'Valid FPL Team ID required' });
+        }
 
         const existingUser = await User.findOne({ 
-            $or: [{ email: email.toLowerCase() }, { fplTeamId: normalizedFplTeamId }] 
+            $or: [{ email: email.toLowerCase().trim() }, { fplTeamId: normalizedFplTeamId }] 
         });
 
         if (existingUser) {
-            if (existingUser.email === email.toLowerCase()) {
+            if (existingUser.email === email.toLowerCase().trim()) {
                 return res.status(409).json({ success: false, message: 'Email already registered' });
             }
             return res.status(409).json({ success: false, message: 'FPL Team ID already registered' });
@@ -44,11 +72,11 @@ router.post('/register', async (req, res) => {
             firstName: firstName.trim(),
             lastName: lastName.trim(),
             email: email.toLowerCase().trim(),
-            phoneNumber: phoneNumber.trim(),
+            phoneNumber: cleanPhone,
             passwordHash,
             fplTeamId: normalizedFplTeamId,
             fplTeamName: fplTeamName.trim(),
-            managerName: managerName ? managerName.trim() : '',
+            managerName: isString(managerName) ? managerName.trim() : '',
             verificationToken,
             verificationTokenExpiry,
             isEmailVerified: false,
@@ -95,7 +123,7 @@ router.get('/verify', async (req, res) => {
     try {
         const { token } = req.query;
 
-        if (!token) {
+        if (!isString(token)) {
             return res.status(400).json({ success: false, message: 'Verification token required' });
         }
 
@@ -128,12 +156,14 @@ router.post('/login', async (req, res) => {
     try {
         const { email, password } = req.body;
 
-        if (!email || !password) {
+        if (!isString(email) || !isString(password)) {
             return res.status(400).json({ success: false, message: 'Email and password required' });
         }
 
         const user = await User.findOne({ email: email.toLowerCase().trim() });
-        if (!user) {
+        // Check the password before saying anything else about the account
+        const isValidPassword = user ? await bcrypt.compare(password, user.passwordHash) : false;
+        if (!user || !isValidPassword) {
             return res.status(401).json({ success: false, message: 'Invalid credentials' });
         }
 
@@ -144,17 +174,14 @@ router.post('/login', async (req, res) => {
             });
         }
 
-        const isValidPassword = await bcrypt.compare(password, user.passwordHash);
-        if (!isValidPassword) {
-            return res.status(401).json({ success: false, message: 'Invalid credentials' });
-        }
-
-        const otp = Math.floor(100000 + Math.random() * 900000);
-        const otpHash = await bcrypt.hash(otp.toString(), 10);
-
-        user.otpHash = otpHash;
+        const otp = generateCode();
+        user.otpHash = await bcrypt.hash(otp, 10);
         user.otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
         user.otpUsed = false;
+        user.otpAttempts = 0;
+        user.otpResends = 0;
+        user.otpIssuedAt = new Date();
+        user.otpLastSentAt = new Date();
         await user.save();
 
         try {
@@ -184,17 +211,13 @@ router.post('/verify-otp', async (req, res) => {
     try {
         const { userId, otp } = req.body;
 
-        if (!userId || !otp) {
+        if (!isString(userId) || !mongoose.isValidObjectId(userId) || !otp) {
             return res.status(400).json({ success: false, message: 'User ID and OTP required' });
         }
 
         const user = await User.findById(userId);
-        if (!user) {
-            return res.status(404).json({ success: false, message: 'User not found' });
-        }
-
-        if (!user.otpHash) {
-            return res.status(400).json({ success: false, message: 'No OTP request found' });
+        if (!user || !user.otpHash) {
+            return res.status(400).json({ success: false, message: 'No OTP request found. Please log in again.' });
         }
 
         if (new Date() > user.otpExpiry) {
@@ -205,12 +228,26 @@ router.post('/verify-otp', async (req, res) => {
             return res.status(400).json({ success: false, message: 'OTP has already been used' });
         }
 
-        const isValid = await bcrypt.compare(otp.toString(), user.otpHash);
+        if ((user.otpAttempts || 0) >= MAX_CODE_ATTEMPTS) {
+            user.otpHash = null;
+            await user.save();
+            return res.status(429).json({ success: false, message: 'Too many wrong codes. Please log in again.' });
+        }
+
+        const isValid = await bcrypt.compare(String(otp), user.otpHash);
         if (!isValid) {
-            return res.status(400).json({ success: false, message: 'Invalid OTP code' });
+            user.otpAttempts = (user.otpAttempts || 0) + 1;
+            const left = MAX_CODE_ATTEMPTS - user.otpAttempts;
+            if (left <= 0) user.otpHash = null;
+            await user.save();
+            return res.status(400).json({
+                success: false,
+                message: left > 0 ? `Invalid OTP code. ${left} attempt(s) left.` : 'Too many wrong codes. Please log in again.'
+            });
         }
 
         user.otpUsed = true;
+        user.otpHash = null;
         await user.save();
 
         const token = jwt.sign(
@@ -223,7 +260,7 @@ router.post('/verify-otp', async (req, res) => {
                 isAdmin: user.isAdmin || false
             },
             process.env.JWT_SECRET,
-            { expiresIn: '7d' }
+            { expiresIn: SESSION_LENGTH }
         );
 
         const now = new Date();
@@ -254,27 +291,35 @@ router.post('/verify-otp', async (req, res) => {
 });
 
 // ============================================
-// RESEND OTP
+// RESEND OTP — only for a login that passed the password step recently
 // ============================================
 router.post('/resend-otp', async (req, res) => {
     try {
         const { userId } = req.body;
 
-        if (!userId) {
+        if (!isString(userId) || !mongoose.isValidObjectId(userId)) {
             return res.status(400).json({ success: false, message: 'User ID required' });
         }
 
         const user = await User.findById(userId);
-        if (!user) {
-            return res.status(404).json({ success: false, message: 'User not found' });
+        const now = Date.now();
+        if (!user || !user.otpIssuedAt || now - new Date(user.otpIssuedAt).getTime() > OTP_SESSION_MS || user.otpUsed) {
+            return res.status(400).json({ success: false, message: 'Please log in again to get a new code.' });
+        }
+        if ((user.otpResends || 0) >= MAX_OTP_RESENDS) {
+            return res.status(429).json({ success: false, message: 'Too many resends. Please log in again.' });
+        }
+        if (user.otpLastSentAt && now - new Date(user.otpLastSentAt).getTime() < RESEND_COOLDOWN_MS) {
+            return res.status(429).json({ success: false, message: 'Please wait a minute before requesting another code.' });
         }
 
-        const otp = Math.floor(100000 + Math.random() * 900000);
-        const otpHash = await bcrypt.hash(otp.toString(), 10);
-
-        user.otpHash = otpHash;
-        user.otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
+        const otp = generateCode();
+        user.otpHash = await bcrypt.hash(otp, 10);
+        user.otpExpiry = new Date(now + 5 * 60 * 1000);
         user.otpUsed = false;
+        user.otpAttempts = 0;
+        user.otpResends = (user.otpResends || 0) + 1;
+        user.otpLastSentAt = new Date(now);
         await user.save();
 
         try {
@@ -315,6 +360,10 @@ router.get('/me', async (req, res) => {
             return res.status(404).json({ success: false, message: 'User not found' });
         }
 
+        // Debt is worked out here on the server, not in the browser
+        const settings = await getSettings();
+        if (applyDeadlines(user, settings)) await user.save();
+
         // Convert Mongoose Maps to plain objects for JSON serialization
         const gameweekPaid = user.gameweekPaid ? Object.fromEntries(user.gameweekPaid) : {};
         const monthlyPaidMonths = user.monthlyPaidMonths ? Object.fromEntries(user.monthlyPaidMonths) : {};
@@ -345,8 +394,11 @@ router.get('/me', async (req, res) => {
         if (error.name === 'TokenExpiredError') {
             return res.status(401).json({ success: false, message: 'Token expired, please log in again' });
         }
+        if (error.name === 'JsonWebTokenError') {
+            return res.status(401).json({ success: false, message: 'Invalid token' });
+        }
         console.error('Get me error:', error.message);
-        res.status(401).json({ success: false, message: 'Invalid token' });
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 });
 
@@ -354,22 +406,26 @@ router.get('/me', async (req, res) => {
 // FORGOT PASSWORD
 // ============================================
 router.post('/forgot-password', async (req, res) => {
+    const genericReply = { success: true, message: 'If an account exists, a reset code has been sent' };
     try {
         const { email } = req.body;
-        if (!email) {
+        if (!isString(email)) {
             return res.status(400).json({ success: false, message: 'Email required' });
         }
 
         const user = await User.findOne({ email: email.toLowerCase().trim() });
-        if (!user) {
-            return res.json({ success: true, message: 'If an account exists, a reset code has been sent' });
+        if (!user) return res.json(genericReply);
+
+        // One code per minute per account, so codes can't be farmed for guessing
+        if (user.resetRequestedAt && Date.now() - new Date(user.resetRequestedAt).getTime() < RESEND_COOLDOWN_MS) {
+            return res.json(genericReply);
         }
 
-        const otp = Math.floor(100000 + Math.random() * 900000);
-        const otpHash = await bcrypt.hash(otp.toString(), 10);
-
-        user.resetOtpHash = otpHash;
+        const otp = generateCode();
+        user.resetOtpHash = await bcrypt.hash(otp, 10);
         user.resetOtpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+        user.resetOtpAttempts = 0;
+        user.resetRequestedAt = new Date();
         await user.save();
 
         try {
@@ -379,7 +435,7 @@ router.post('/forgot-password', async (req, res) => {
             return res.status(500).json({ success: false, message: 'Failed to send reset code. Please try again.' });
         }
 
-        res.json({ success: true, message: 'If an account exists, a reset code has been sent' });
+        res.json(genericReply);
 
     } catch (error) {
         console.error('Forgot password error:', error);
@@ -393,12 +449,12 @@ router.post('/forgot-password', async (req, res) => {
 router.post('/reset-password', async (req, res) => {
     try {
         const { email, otp, newPassword } = req.body;
-        if (!email || !otp || !newPassword) {
+        if (!isString(email) || !otp || !isString(newPassword)) {
             return res.status(400).json({ success: false, message: 'Email, reset code and new password required' });
         }
 
-        if (newPassword.length < 6) {
-            return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
+        if (newPassword.length < MIN_PASSWORD_LENGTH) {
+            return res.status(400).json({ success: false, message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
         }
 
         const user = await User.findOne({ email: email.toLowerCase().trim() });
@@ -410,15 +466,24 @@ router.post('/reset-password', async (req, res) => {
             return res.status(400).json({ success: false, message: 'Reset code has expired' });
         }
 
-        const isValid = await bcrypt.compare(otp.toString(), user.resetOtpHash);
+        const isValid = await bcrypt.compare(String(otp), user.resetOtpHash);
         if (!isValid) {
+            user.resetOtpAttempts = (user.resetOtpAttempts || 0) + 1;
+            if (user.resetOtpAttempts >= MAX_CODE_ATTEMPTS) {
+                user.resetOtpHash = null;
+                user.resetOtpExpiry = null;
+                await user.save();
+                return res.status(429).json({ success: false, message: 'Too many wrong codes. Please request a new reset code.' });
+            }
+            await user.save();
             return res.status(400).json({ success: false, message: 'Invalid reset code' });
         }
 
-        const passwordHash = await bcrypt.hash(newPassword, 10);
-        user.passwordHash = passwordHash;
+        user.passwordHash = await bcrypt.hash(newPassword, 10);
         user.resetOtpHash = null;
         user.resetOtpExpiry = null;
+        user.resetOtpAttempts = 0;
+        user.otpHash = null;
         await user.save();
 
         res.json({ success: true, message: 'Password updated successfully. You can now login.' });
@@ -432,6 +497,16 @@ router.post('/reset-password', async (req, res) => {
 // ============================================
 // ADMIN LOGIN
 // ============================================
+const ADMIN_MAX_FAILS = 5;
+const ADMIN_LOCK_MS = 15 * 60 * 1000;
+
+// Compare without leaking how many characters matched
+function safeEqual(a, b) {
+    const ha = crypto.createHash('sha256').update(String(a)).digest();
+    const hb = crypto.createHash('sha256').update(String(b)).digest();
+    return crypto.timingSafeEqual(ha, hb);
+}
+
 router.post('/admin-login', async (req, res) => {
     try {
         const { username, password } = req.body;
@@ -444,8 +519,23 @@ router.post('/admin-login', async (req, res) => {
             return res.status(500).json({ success: false, message: 'Server configuration error' });
         }
 
-        if (username !== adminUsername || password !== adminPassword) {
+        const settings = await getSettings();
+        if (settings.adminLockedUntil && settings.adminLockedUntil > new Date()) {
+            return res.status(429).json({ success: false, message: 'Too many failed attempts. Try again in 15 minutes.' });
+        }
+
+        const userOk = safeEqual(username || '', adminUsername);
+        const passOk = safeEqual(password || '', adminPassword);
+        if (!isString(username) || !isString(password) || !userOk || !passOk) {
+            const fails = (settings.adminFailedLogins || 0) + 1;
+            const update = fails >= ADMIN_MAX_FAILS
+                ? { adminFailedLogins: 0, adminLockedUntil: new Date(Date.now() + ADMIN_LOCK_MS) }
+                : { adminFailedLogins: fails };
+            await Settings.updateOne({ _id: settings._id }, update);
             return res.status(401).json({ success: false, message: 'Invalid admin credentials' });
+        }
+        if (settings.adminFailedLogins) {
+            await Settings.updateOne({ _id: settings._id }, { adminFailedLogins: 0, adminLockedUntil: null });
         }
 
         let user = await User.findOne({ email: 'admin@elite-fpl.com' });
@@ -500,7 +590,7 @@ router.post('/admin-login', async (req, res) => {
                 lastName: user.lastName
             },
             process.env.JWT_SECRET,
-            { expiresIn: '7d' }
+            { expiresIn: SESSION_LENGTH }
         );
 
         res.json({
@@ -516,7 +606,7 @@ router.post('/admin-login', async (req, res) => {
         });
     } catch (error) {
         console.error('Admin login error:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: 'Admin login failed' });
     }
 });
 

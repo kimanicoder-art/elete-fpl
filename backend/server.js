@@ -6,8 +6,20 @@ require('dotenv').config();
 
 const app = express();
 
-app.use(cors());
-app.use(express.json());
+// Only our own site may call the API from a browser (set APP_URL in Vercel)
+const allowedOrigins = [process.env.APP_URL, 'http://localhost:5000', 'http://127.0.0.1:5000'].filter(Boolean);
+app.use(cors({
+  origin: (origin, cb) => cb(null, !origin || allowedOrigins.includes(origin))
+}));
+app.use(express.json({ limit: '100kb' }));
+
+// Basic security headers
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 
 // Serve frontend static files
 app.use(express.static(path.join(__dirname, '../frontend')));
@@ -44,10 +56,13 @@ app.use('/api/*', (req, res) => {
   res.status(404).json({ success: false, message: 'API endpoint not found' });
 });
 
-// Global error handler
+// Global error handler (details go to the logs, not to the browser)
 app.use((err, req, res, next) => {
   console.error(err.stack);
-  res.status(500).json({ success: false, message: err.message || 'Server error' });
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, message: 'Invalid JSON' });
+  }
+  res.status(500).json({ success: false, message: 'Server error' });
 });
 
 // ✅ CRITICAL: Only listen locally. On Vercel (serverless), just export the app.

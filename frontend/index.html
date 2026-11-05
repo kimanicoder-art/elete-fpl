@@ -684,7 +684,7 @@
     
            const annDiv = document.getElementById('adminAnnouncement');
            if (adminSettingsFromAPI.announcement) {
-             annDiv.innerHTML = `<i class="fas fa-bullhorn"></i> <strong>Admin Announcement:</strong> ${adminSettingsFromAPI.announcement}`;
+             annDiv.innerHTML = `<i class="fas fa-bullhorn"></i> <strong>Admin Announcement:</strong> ${escapeHtml(adminSettingsFromAPI.announcement)}`;
              annDiv.style.display = 'block';
              adminSettings.announcement = adminSettingsFromAPI.announcement;
             } else {
@@ -694,7 +694,7 @@
     
           const postDiv = document.getElementById('postponedAlert');
           if (adminSettingsFromAPI.postponedMatches) {
-             postDiv.innerHTML = `<i class="fas fa-clock"></i> <strong>Postponed:</strong> ${adminSettingsFromAPI.postponedMatches}`;
+             postDiv.innerHTML = `<i class="fas fa-clock"></i> <strong>Postponed:</strong> ${escapeHtml(adminSettingsFromAPI.postponedMatches)}`;
              postDiv.style.display = 'block';
               adminSettings.postponedMatches = adminSettingsFromAPI.postponedMatches;
             } else {
@@ -1149,45 +1149,59 @@
         // ============================================
         // DEBT & UNSUSPEND
         // ============================================
+        // Debt and suspension are decided by the server (it adds missed gameweeks/months
+        // when a deadline passes). The page only displays what the server says.
         function checkDebtStatus() {
             if (user.missedGameweeks) user.missedGameweeks = [...new Set(user.missedGameweeks)];
             if (user.missedMonths) user.missedMonths = [...new Set(user.missedMonths)];
-            
-            const gwDebtCount = (user.missedGameweeks || []).length;
-            const monthDebtCount = (user.missedMonths || []).length;
-            
-            const isSuspended = gwDebtCount >= CONFIG.MAX_GW_DEBT || monthDebtCount >= CONFIG.MAX_MONTHLY_DEBT;
-            
-            if (isSuspended && !user._manualOverride) {
-                user.suspended = true;
-                user.restricted = true;
-            } else if (!isSuspended) {
-                user.suspended = false;
-                user.restricted = false;
-                user._manualOverride = false;
-            }
-            
             saveUser();
         }
 
-        function addMissedGameweek(gwNumber) {
-            if (!user.gameweekPaid[gwNumber] && !user.missedGameweeks.includes(gwNumber)) {
-                user.missedGameweeks.push(gwNumber);
-                user.missedGameweeks.sort((a,b) => a - b);
-                checkDebtStatus();
-                saveUser();
+        // Reload payment/debt status from the server
+        let lastProfileRefresh = 0;
+        async function refreshProfile(force = false) {
+            if (!force && Date.now() - lastProfileRefresh < 30000) return;
+            lastProfileRefresh = Date.now();
+            try {
+                const result = await api.getProfile();
+                if (result.success && result.user) {
+                    currentUser = result.user;
+                    user = { ...user, ...result.user };
+                    checkDebtStatus();
+                    updateUI();
+                }
+            } catch (error) {
+                console.log('Profile refresh failed:', error.message);
             }
         }
 
-        function addMissedMonth(monthKey) {
-            if (user.monthlyPaidMonths[monthKey]) return;
-            if (user.missedMonths.includes(monthKey)) return;
-            if (user.vipActive) return;
-            
-            user.missedMonths.push(monthKey);
-            user.missedMonths = [...new Set(user.missedMonths)];
-            checkDebtStatus();
-            saveUser();
+        // After the STK prompt, ask the server every 5 seconds (for up to 2 minutes) whether M-Pesa confirmed it
+        async function waitForPaymentConfirmation(paymentId) {
+            for (let i = 0; i < 24; i++) {
+                await new Promise(r => setTimeout(r, 5000));
+                try {
+                    const result = await api.checkPayment(paymentId);
+                    if (result.status === 'completed') {
+                        await refreshProfile(true);
+                        alert('✅ Payment received! Receipt: ' + (result.receiptNumber || 'N/A'));
+                        return;
+                    }
+                    if (result.status === 'failed') {
+                        alert('❌ Payment was not completed. ' + (result.notes || 'Please try again.'));
+                        return;
+                    }
+                } catch (error) {
+                    console.log('Payment check failed:', error.message);
+                }
+            }
+            alert('⏳ We have not received confirmation from M-Pesa yet. If money left your account, it will show here shortly, or contact the admin with your M-Pesa message.');
+        }
+
+        // 07XXXXXXXX / 01XXXXXXXX / +2547... / 2541... -> 2547XXXXXXXX / 2541XXXXXXXX, or null
+        function normalizeMpesaPhone(phone) {
+            let clean = String(phone || '').replace(/\D/g, '');
+            if (clean.startsWith('0')) clean = '254' + clean.substring(1);
+            return /^254[17]\d{8}$/.test(clean) ? clean : null;
         }
 
         function getCatchUpAmount() {
@@ -1431,27 +1445,10 @@
         // processPayment() — REPLACED with api.pay()
         // ============================================
         async function processPayment() {
-            const phone = document.getElementById('phoneNumber').value.trim();
-            
-            // Normalize: 07... → 2547...
-            let normalized = phone;
-            if (phone.startsWith('0')) normalized = '254' + phone.substring(1);
-            else if (phone.startsWith('+')) normalized = phone.substring(1);
-
-            if (!normalized.match(/^2547\d{8}$/)) {
-                alert('Enter valid M-Pesa number: 07XX XXX XXX');
+            const normalized = normalizeMpesaPhone(document.getElementById('phoneNumber').value);
+            if (!normalized) {
+                alert('Enter valid M-Pesa number: 07XX XXX XXX or 01XX XXX XXX');
                 return;
-            }
-
-            let amount, metadata = {};
-            if (paymentType === 'gameweek') {
-                amount = CONFIG.GW_ENTRY_FEE;
-                metadata = { gameweek: adminSettings.gameweek.number };
-            } else if (paymentType === 'monthly') {
-                amount = getCurrentMonthFee();
-                metadata = { month: adminSettings.monthly.currentMonth };
-            } else if (paymentType === 'vip') {
-                amount = CONFIG.VIP_FEE;
             }
 
             const btn = document.querySelector('#paymentModal .btn');
@@ -1459,11 +1456,12 @@
             btn.innerHTML = '<span class="spinner"></span> Sending...';
 
             try {
-                const result = await api.pay(normalized, amount, paymentType, metadata);
+                const result = await api.pay(normalized, paymentType);
                 
                 if (result.success) {
-                    alert('✅ M-Pesa prompt sent! Enter PIN on your phone.');
+                    alert(`✅ M-Pesa prompt for Ksh ${result.amount} sent! Enter PIN on your phone.`);
                     closePaymentModal();
+                    waitForPaymentConfirmation(result.paymentId);
                 } else {
                     alert('❌ ' + result.message);
                 }
@@ -1479,39 +1477,15 @@
         // processCatchUpPayment() — REPLACED with api.pay()
         // ============================================
         async function processCatchUpPayment() {
-            const phone = document.getElementById('catchUpPhone').value.trim();
-            
-            // Normalize: 07... → 2547...
-            let normalized = phone;
-            if (phone.startsWith('0')) normalized = '254' + phone.substring(1);
-            else if (phone.startsWith('+')) normalized = phone.substring(1);
-            
-            if (!normalized.match(/^2547\d{8}$/)) {
-                alert('Enter valid M-Pesa number: 07XX XXX XXX');
+            const normalized = normalizeMpesaPhone(document.getElementById('catchUpPhone').value);
+            if (!normalized) {
+                alert('Enter valid M-Pesa number: 07XX XXX XXX or 01XX XXX XXX');
                 return;
             }
             
+            // Shown to the member only; the server works out the real amount from their debt
             const debt = getCatchUpAmount();
-            let amountToPay = 0;
-            let items = [];
-            
-            if (selectedDebtType === 'all') {
-                amountToPay = debt.total;
-                (user.missedGameweeks || []).forEach(gw => items.push({ type: 'gameweek', id: gw, amount: CONFIG.GW_ENTRY_FEE }));
-                (user.missedMonths || []).forEach(mk => {
-                    const m = CONFIG.SEASON_MONTHS.find(x => x.key === mk);
-                    if (m) items.push({ type: 'monthly', id: mk, amount: m.fee });
-                });
-            } else if (selectedDebtType === 'gw') {
-                amountToPay = debt.gwDebt;
-                (user.missedGameweeks || []).forEach(gw => items.push({ type: 'gameweek', id: gw, amount: CONFIG.GW_ENTRY_FEE }));
-            } else if (selectedDebtType === 'monthly') {
-                amountToPay = debt.monthDebt;
-                (user.missedMonths || []).forEach(mk => {
-                    const m = CONFIG.SEASON_MONTHS.find(x => x.key === mk);
-                    if (m) items.push({ type: 'monthly', id: mk, amount: m.fee });
-                });
-            }
+            const amountToPay = selectedDebtType === 'gw' ? debt.gwDebt : selectedDebtType === 'monthly' ? debt.monthDebt : debt.total;
             
             if (amountToPay === 0) {
                 alert("No debt to pay for this selection.");
@@ -1523,12 +1497,15 @@
             btn.innerHTML = '<span class="spinner"></span> Processing...';
             
             try {
-                // Sends as 'catchup' with items array — backend marks each GW/month as paid
-                const result = await api.pay(normalized, amountToPay, 'catchup', { items });
+                // The server builds the list of missed GWs/months and marks each as paid once M-Pesa confirms
+                const result = await api.pay(normalized, 'catchup', { debtType: selectedDebtType });
                 
                 if (result.success) {
-                    alert('✅ M-Pesa prompt sent! Check your phone and enter PIN.');
+                    alert(`✅ M-Pesa prompt for Ksh ${result.amount} sent! Check your phone and enter PIN.`);
                     closeCatchUpModal();
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fas fa-check-circle"></i> Pay Ksh ${amountToPay} ${user.suspended ? '& Unsuspend' : ''}`;
+                    waitForPaymentConfirmation(result.paymentId);
                 } else {
                     alert('❌ Payment failed: ' + (result.message || 'Unknown error'));
                     btn.disabled = false;
@@ -1572,8 +1549,7 @@
                 document.getElementById("payGWBtn").disabled = true;
                 document.getElementById("nextDeadlineTimer").innerHTML = "Closed";
                 if (diff <= 0 && isTimerActive && !user.gameweekPaid[adminSettings.gameweek.number]) {
-                    addMissedGameweek(adminSettings.gameweek.number);
-                    updateUI();
+                    refreshProfile();
                 }
                 return;
             }
@@ -1605,8 +1581,7 @@
 
             const currentMonth = adminSettings.monthly.currentMonth || 'august';
             if (diff <= 0 && !user.monthlyPaidMonths[currentMonth] && !user.vipActive) {
-                addMissedMonth(currentMonth);
-                updateUI();
+                refreshProfile();
             }
         }
 
@@ -1623,7 +1598,7 @@
             checkDebtStatus();
             countdownInterval = setInterval(updateCountdowns, 1000);
             monthlyInterval = setInterval(updateMonthlyTimer, 60000);
-            syncInterval = setInterval(syncWithAdmin, 2000);
+            syncInterval = setInterval(() => { syncWithAdmin(); refreshProfile(); }, 2000);
             fplInterval = setInterval(loadFPLLeague, 300000);
         }
 
@@ -1686,7 +1661,7 @@
             document.getElementById('activeChallengeCount').innerText = active.length;
             const list = document.getElementById('activeChallengesList');
             if (active.length === 0) { list.innerHTML = '<p style="color:#999;text-align:center;padding:8px;font-size:0.7rem;">No active challenges</p>'; }
-            else { list.innerHTML = active.map(c => `<div class="challenge-item"><p><strong>vs ${c.fromUserId === user.id ? c.toUserName : c.fromUserName}</strong></p><p style="font-size:0.7rem;color:#666;">💰 Ksh ${c.amount} | GW ${c.gameweek}</p></div>`).join(''); }
+            else { list.innerHTML = active.map(c => `<div class="challenge-item"><p><strong>vs ${escapeHtml(c.fromUserId === user.id ? c.toUserName : c.fromUserName)}</strong></p><p style="font-size:0.7rem;color:#666;">💰 Ksh ${escapeHtml(c.amount)} | GW ${escapeHtml(c.gameweek)}</p></div>`).join(''); }
         }
 
         function checkForPendingChallenges() {

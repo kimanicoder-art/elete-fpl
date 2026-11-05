@@ -265,7 +265,7 @@
                 <div class="form-group">
                     <label>Enter Verification Code</label>
                     <div class="input-with-icon">
-                        <input type="text" id="otpCode" placeholder="Enter 6-digit code" maxlength="6" inputmode="numeric" required>
+                        <input type="text" id="otpCode" placeholder="Enter 6-digit code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" required>
                         <span class="input-icon"><i class="fas fa-key"></i></span>
                     </div>
                 </div>
@@ -332,7 +332,7 @@
                     <div class="form-group">
                         <label>New Password</label>
                         <div class="input-with-icon">
-                            <input type="password" id="newPassword" placeholder="New password">
+                            <input type="password" id="newPassword" placeholder="New password" autocomplete="new-password">
                             <span class="input-icon"><i class="fas fa-lock"></i></span>
                             <button type="button" class="toggle-password" onclick="togglePassword('newPassword', this)">
                                 <i class="fas fa-eye"></i>
@@ -618,7 +618,7 @@
             const confirmNew = document.getElementById('confirmNewPassword').value;
 
             if (!otp || otp.length !== 6) { showError('Enter 6-digit code'); return; }
-            if (newPassword.length < 6) { showError('Password must be at least 6 characters'); return; }
+            if (newPassword.length < 8) { showError('Password must be at least 8 characters'); return; }
             if (newPassword !== confirmNew) { showError('Passwords do not match'); return; }
 
             const btn = document.getElementById('resetPasswordBtn');

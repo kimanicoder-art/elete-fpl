@@ -183,10 +183,10 @@
                 const canAccept = c.status === 'pending' && !isCreator && (c.isOpen || isTarget);
                 const canCancel = c.status === 'pending' && isCreator;
 
-                const fromName = c.fromUser?.username || 'Unknown';
-                const fromTeam = c.fromUser?.fplTeamName || '';
-                const toName = c.isOpen ? 'Anyone' : (c.toUser?.username || 'Unknown');
-                const toTeam = c.toUser?.fplTeamName || '';
+                const fromName = escapeHtml(c.fromUser?.username || 'Unknown');
+                const fromTeam = escapeHtml(c.fromUser?.fplTeamName || '');
+                const toName = c.isOpen ? 'Anyone' : escapeHtml(c.toUser?.username || 'Unknown');
+                const toTeam = escapeHtml(c.toUser?.fplTeamName || '');
 
                 const statusClass = c.status === 'pending' ? 'status-pending' : 
                                    c.status === 'accepted' ? 'status-accepted' :
@@ -195,7 +195,7 @@
                 return `
                     <div class="challenge-card">
                         <div class="header-row">
-                            <span class="amount">Ksh ${c.amount}</span>
+                            <span class="amount">Ksh ${escapeHtml(c.amount)}</span>
                             <span class="status ${statusClass}">${c.status}</span>
                         </div>
                         <div class="players">
@@ -210,7 +210,7 @@
                             </div>
                         </div>
                         <div class="details">
-                            <i class="fas fa-calendar-week"></i> GW ${c.gameweek} 
+                            <i class="fas fa-calendar-week"></i> GW ${escapeHtml(c.gameweek)} 
                             ${c.negotiable ? '| <i class="fas fa-handshake"></i> Negotiable' : ''}
                             ${c.isOpen ? '| <i class="fas fa-globe"></i> Open Challenge' : ''}
                         </div>

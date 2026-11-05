@@ -165,6 +165,46 @@
                 </div>
 
                 <div class="admin-card">
+                    <h2><i class="fas fa-receipt"></i> Payments <span id="pendingPaymentsBadge" class="status-badge status-restricted" style="display:none; margin-left:8px;"></span></h2>
+                    <p style="font-size:0.8rem; color:#666; margin-top:4px;">Every M-Pesa payment and debt clearance, newest first. Pending payments are confirmed automatically with PayHero; use Recheck, or Approve after checking your M-Pesa statement.</p>
+                    <div class="input-group" style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+                        <select id="paymentStatusFilter" onchange="renderPayments()">
+                            <option value="">All statuses</option>
+                            <option value="completed">Completed</option>
+                            <option value="pending">Pending</option>
+                            <option value="failed">Failed</option>
+                        </select>
+                        <select id="paymentTypeFilter" onchange="renderPayments()">
+                            <option value="">All types</option>
+                            <option value="gameweek">Gameweek</option>
+                            <option value="monthly">Monthly</option>
+                            <option value="vip">VIP</option>
+                            <option value="catchup">Catch-up</option>
+                            <option value="waiver">Debt cleared by admin</option>
+                        </select>
+                        <input type="text" id="paymentSearch" placeholder="Search name, phone, team or receipt" oninput="filterPaymentRows()" style="flex:1; min-width:180px;">
+                        <button class="btn-info" onclick="renderPayments()"><i class="fas fa-sync"></i> Refresh</button>
+                    </div>
+                    <div class="user-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Member</th>
+                                    <th>Paid For</th>
+                                    <th>Amount</th>
+                                    <th>M-Pesa No.</th>
+                                    <th>Receipt</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="paymentTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="admin-card">
                     <h2><i class="fas fa-clock"></i> Gameweek Timer Controls</h2>
                     <div class="timer-controls">
                         <div class="control-group">
@@ -557,17 +597,14 @@
             api.getAdminDashboard().then(result => {
                 if (result.success && result.stats) {
                     const s = result.stats;
-                    document.getElementById('totalGWCollection').textContent = 'Ksh ' + (s.gwPaid * 100 || 0).toLocaleString();
-                    document.getElementById('totalMonthlyCollection').textContent = 'Ksh ' + (s.monthPaid * 100 || 0).toLocaleString();
+                    document.getElementById('totalGWCollection').textContent = 'Ksh ' + (s.gwRevenue || 0).toLocaleString();
+                    document.getElementById('totalMonthlyCollection').textContent = 'Ksh ' + (s.monthRevenue || 0).toLocaleString();
                     document.getElementById('totalParticipants').textContent = s.totalUsers || 0;
                     document.getElementById('totalRevenue').textContent = 'Ksh ' + (s.totalRevenue || 0).toLocaleString();
                 }
             }).catch(() => {
-                const total = 5;
-                document.getElementById('totalGWCollection').textContent = 'Ksh 2,400';
-                document.getElementById('totalMonthlyCollection').textContent = 'Ksh 8,450';
-                document.getElementById('totalParticipants').textContent = total;
-                document.getElementById('totalRevenue').textContent = 'Ksh 12,450';
+                ['totalGWCollection', 'totalMonthlyCollection', 'totalRevenue'].forEach(id => document.getElementById(id).textContent = 'Ksh -');
+                document.getElementById('totalParticipants').textContent = '-';
             });
         }
 
@@ -627,10 +664,10 @@
 
                         const row = document.createElement('tr');
                         row.innerHTML = `
-                            <td><strong>${u.username}</strong></td>
-                            <td>${u.surname || '-'}</td>
-                            <td><strong>${u.fplTeamName || 'N/A'}</strong></td>
-                            <td>${u.fplTeamId || 'N/A'}</td>
+                            <td><strong>${escapeHtml(u.username)}</strong></td>
+                            <td>${escapeHtml(u.surname || '-')}</td>
+                            <td><strong>${escapeHtml(u.fplTeamName || 'N/A')}</strong></td>
+                            <td>${escapeHtml(u.fplTeamId || 'N/A')}</td>
                             <td><span class="status-badge ${statusClass}">${status.toUpperCase()}</span></td>
                             <td>${(u.missedGameweeks || []).length} weeks</td>
                             <td style="color: ${u.monthlyPaidMonths && u.monthlyPaidMonths[currentSettings?.currentMonth || 'august'] ? '#16a34a' : '#dc2626'}; font-weight: 600;">
@@ -670,11 +707,15 @@
         }
 
         async function clearUserDebt(userId) {
+            const u = cachedAdminUsers.find(x => x._id === userId);
+            const owed = u ? `${(u.missedGameweeks || []).length} gameweek(s) and ${(u.missedMonths || []).length} month(s)` : 'all debt';
+            if (!confirm(`Clear ${owed} for ${u ? u.username : 'this member'}? They will be unsuspended. This is recorded in Payments as "Debt cleared by admin".`)) return;
             try {
                 const result = await api.clearUserDebt(userId);
                 if (result.success) {
                     showToast('💰 Debt cleared');
                     renderUserTable();
+                    renderPayments();
                 }
             } catch (error) {
                 showToast('❌ Failed to clear debt');
@@ -709,11 +750,11 @@
             let html = `
             <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid #e2e8f0;">
                 <div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#1e6f5c,#2d8a6e);display:flex;align-items:center;justify-content:center;color:white;font-size:1.5rem;font-weight:700;">
-                    ${(u.username || 'U').charAt(0)}
+                    ${escapeHtml((u.username || 'U').charAt(0))}
                 </div>
                 <div>
-                    <h3 style="margin:0;font-size:1.2rem;color:#1e293b;">${u.username || 'Unknown'}</h3>
-                    <p style="margin:4px 0 0;color:#64748b;font-size:0.85rem;">${u.email || ''}</p>
+                    <h3 style="margin:0;font-size:1.2rem;color:#1e293b;">${escapeHtml(u.username || 'Unknown')}</h3>
+                    <p style="margin:4px 0 0;color:#64748b;font-size:0.85rem;">${escapeHtml(u.email || '')}</p>
                 </div>
                 <div style="margin-left:auto;text-align:right;">
                     ${u.isAdmin ? '<span style="background:#1e6f5c;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;">ADMIN</span>' : ''}
@@ -724,7 +765,7 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
                 <div style="background:#f8fafc;padding:12px;border-radius:10px;">
                     <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Phone</p>
-                    <p style="margin:0;font-weight:600;">${u.phoneNumber || 'N/A'}</p>
+                    <p style="margin:0;font-weight:600;">${escapeHtml(u.phoneNumber || 'N/A')}</p>
                 </div>
                 <div style="background:#f8fafc;padding:12px;border-radius:10px;">
                     <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Joined</p>
@@ -732,12 +773,12 @@
                 </div>
                 <div style="background:#f8fafc;padding:12px;border-radius:10px;">
                     <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">FPL Team</p>
-                    <p style="margin:0;font-weight:600;">${u.fplTeamName || 'N/A'}</p>
-                    <p style="margin:2px 0 0;color:#64748b;font-size:0.75rem;">ID: ${u.fplTeamId || 'N/A'}</p>
+                    <p style="margin:0;font-weight:600;">${escapeHtml(u.fplTeamName || 'N/A')}</p>
+                    <p style="margin:2px 0 0;color:#64748b;font-size:0.75rem;">ID: ${escapeHtml(u.fplTeamId || 'N/A')}</p>
                 </div>
                 <div style="background:#f8fafc;padding:12px;border-radius:10px;">
                     <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Surname</p>
-                    <p style="margin:0;font-weight:600;">${u.surname || 'N/A'}</p>
+                    <p style="margin:0;font-weight:600;">${escapeHtml(u.surname || 'N/A')}</p>
                 </div>
             </div>
             <div style="background:#f8fafc;padding:14px;border-radius:10px;margin-bottom:12px;">
@@ -751,10 +792,10 @@
             </div>`;
 
             if (missedGW > 0) {
-                html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Gameweeks: ${u.missedGameweeks.join(', ')}</p></div>`;
+                html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Gameweeks: ${escapeHtml(u.missedGameweeks.join(', '))}</p></div>`;
             }
             if (missedMo > 0) {
-                html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Months: ${u.missedMonths.join(', ')}</p></div>`;
+                html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Months: ${escapeHtml(u.missedMonths.join(', '))}</p></div>`;
             }
 
             html += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
@@ -766,6 +807,100 @@
             document.getElementById('modalTitle').innerHTML = '👤 User Details';
             document.getElementById('modalBody').innerHTML = html;
             openModal();
+        }
+
+        // ============================================
+        // PAYMENTS (who paid what)
+        // ============================================
+        const MONTH_NAMES = { august: 'Aug', september: 'Sep', october: 'Oct', november: 'Nov', december: 'Dec', january: 'Jan', february: 'Feb', march: 'Mar', april: 'Apr', may: 'May' };
+
+        function describePayment(p) {
+            const itemText = (items) => items.map(i => i.type === 'gameweek' ? `GW ${i.id}` : (MONTH_NAMES[i.id] || i.id)).join(', ');
+            if (p.type === 'gameweek') return `Gameweek ${p.gameweek ?? '?'}`;
+            if (p.type === 'monthly') return `Monthly: ${MONTH_NAMES[p.month] || p.month || '?'}`;
+            if (p.type === 'vip') return 'VIP Season Pass';
+            if (p.type === 'catchup') return `Catch-up: ${itemText(p.items)}`;
+            if (p.type === 'waiver') return `Debt cleared by admin: ${itemText(p.items)}`;
+            return p.type;
+        }
+
+        function renderPayments() {
+            const tbody = document.getElementById('paymentTableBody');
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#999;"><div class="spinner"></div> Loading payments...</td></tr>';
+
+            api.getAdminPayments({
+                status: document.getElementById('paymentStatusFilter').value,
+                type: document.getElementById('paymentTypeFilter').value
+            }).then(result => {
+                const payments = result.payments || [];
+                const pending = payments.filter(p => p.status === 'pending').length;
+                const badge = document.getElementById('pendingPaymentsBadge');
+                badge.style.display = pending ? 'inline-block' : 'none';
+                badge.textContent = `${pending} pending`;
+
+                if (payments.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#999;">No payments found</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = payments.map(p => {
+                    const statusClass = p.status === 'completed' ? 'status-active' : (p.status === 'pending' ? 'status-restricted' : 'status-suspended');
+                    const member = p.user
+                        ? `<strong>${escapeHtml(p.user.name)}</strong><div style="font-size:0.7rem;color:#666;">${escapeHtml(p.user.fplTeamName || '')} · ${escapeHtml(p.user.email || '')}</div>`
+                        : '<em>Deleted user</em>';
+                    const actions = p.status === 'pending'
+                        ? `<button class="action-btn" onclick="recheckPayment('${p._id}')">Recheck</button>
+                           <button class="action-btn action-btn-purple" onclick="approvePayment('${p._id}')">Approve</button>`
+                        : (p.approvedBy ? `<span style="font-size:0.7rem;color:#666;">by ${escapeHtml(p.approvedBy)}</span>` : '');
+                    const searchText = [p.user?.name, p.user?.fplTeamName, p.user?.email, p.user?.phoneNumber, p.phone, p.receiptNumber].join(' ').toLowerCase();
+                    return `<tr data-search="${escapeHtml(searchText)}">
+                        <td style="white-space:nowrap;">${escapeHtml(new Date(p.paidAt || p.createdAt).toLocaleString())}</td>
+                        <td>${member}</td>
+                        <td>${escapeHtml(describePayment(p))}</td>
+                        <td><strong>Ksh ${escapeHtml(p.amount)}</strong></td>
+                        <td>${escapeHtml(p.phone || '-')}</td>
+                        <td>${escapeHtml(p.receiptNumber || '-')}</td>
+                        <td><span class="status-badge ${statusClass}" title="${escapeHtml(p.notes || '')}">${escapeHtml(p.status)}</span></td>
+                        <td>${actions}</td>
+                    </tr>`;
+                }).join('');
+                filterPaymentRows();
+            }).catch(() => {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#dc2626;">Failed to load payments</td></tr>';
+            });
+        }
+
+        function filterPaymentRows() {
+            const q = document.getElementById('paymentSearch').value.trim().toLowerCase();
+            document.querySelectorAll('#paymentTableBody tr[data-search]').forEach(row => {
+                row.style.display = !q || row.dataset.search.includes(q) ? '' : 'none';
+            });
+        }
+
+        async function recheckPayment(paymentId) {
+            try {
+                const result = await api.recheckPayment(paymentId);
+                showToast(result.status === 'completed' ? '✅ Payment confirmed' : `Still ${result.status}`);
+                renderPayments();
+                renderUserTable();
+                updateStats();
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
+        }
+
+        async function approvePayment(paymentId) {
+            const receipt = prompt('Only approve if the money is in your M-Pesa account.\nEnter the M-Pesa receipt code (optional):', '');
+            if (receipt === null) return;
+            try {
+                await api.approvePayment(paymentId, receipt.trim());
+                showToast('✅ Payment approved');
+                renderPayments();
+                renderUserTable();
+                updateStats();
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
         }
 
         // ============================================
@@ -794,7 +929,7 @@
                     } else {
                         active.forEach(c => {
                             const statusEmoji = c.status === 'accepted' ? '✅' : '⏳';
-                            html += `<div class="detail-row"><span class="label">${c.fromUser?.username || 'Unknown'} ⚔️ ${c.toUser?.username || 'Anyone'}</span><span class="value">${statusEmoji} Ksh ${c.amount} | GW${c.gameweek}</span></div>`;
+                            html += `<div class="detail-row"><span class="label">${escapeHtml(c.fromUser?.username || 'Unknown')} ⚔️ ${escapeHtml(c.toUser?.username || 'Anyone')}</span><span class="value">${statusEmoji} Ksh ${escapeHtml(c.amount)} | GW${escapeHtml(c.gameweek)}</span></div>`;
                         });
                     }
 
@@ -818,7 +953,7 @@
                     result.users.forEach(u => {
                         const paid = u.gameweekPaid && u.gameweekPaid[currentSettings?.currentGameweek];
                         if (paid) total += 100;
-                        html += `<div class="detail-row"><span class="label">${u.username}</span><span class="value" style="color: ${paid ? '#16a34a' : '#dc2626'};">${paid ? '✅ Paid Ksh 100' : '❌ Not paid'}</span></div>`;
+                        html += `<div class="detail-row"><span class="label">${escapeHtml(u.username)}</span><span class="value" style="color: ${paid ? '#16a34a' : '#dc2626'};">${paid ? '✅ Paid Ksh 100' : '❌ Not paid'}</span></div>`;
                     });
                     html = `<div style="margin-bottom:12px;"><div class="detail-row"><span class="label">Total Collected</span><span class="value">Ksh ${total}</span></div></div>` + html;
                     document.getElementById('modalTitle').innerHTML = '💰 GW Contributions';
@@ -837,7 +972,7 @@
                     result.users.forEach(u => {
                         const paid = u.monthlyPaidMonths && u.monthlyPaidMonths[month];
                         if (paid) total += 100;
-                        html += `<div class="detail-row"><span class="label">${u.username}</span><span class="value" style="color: ${paid ? '#16a34a' : '#dc2626'};">${paid ? '✅ Paid Ksh 100' : '❌ Not paid'}</span></div>`;
+                        html += `<div class="detail-row"><span class="label">${escapeHtml(u.username)}</span><span class="value" style="color: ${paid ? '#16a34a' : '#dc2626'};">${paid ? '✅ Paid Ksh 100' : '❌ Not paid'}</span></div>`;
                     });
                     html = `<div style="margin-bottom:12px;"><div class="detail-row"><span class="label">Total Collected</span><span class="value">Ksh ${total}</span></div></div>` + html;
                     document.getElementById('modalTitle').innerHTML = '📆 Monthly Contributions';
@@ -854,7 +989,7 @@
                     result.users.forEach(u => {
                         const status = u.suspended ? 'suspended' : (u.restricted ? 'restricted' : (u.vipActive ? 'vip' : 'active'));
                         const color = status === 'suspended' ? '#dc2626' : (status === 'restricted' ? '#b45309' : (status === 'vip' ? '#b76e2e' : '#16a34a'));
-                        html += `<div style="padding:12px; border-bottom:1px solid #f0f2f5;"><div style="display:flex; justify-content:space-between;"><div><strong>${u.username}</strong><span style="font-size:0.7rem; color:${color}; margin-left:8px;">${status.toUpperCase()}</span></div></div><div style="font-size:0.7rem; color:#666; margin-top:4px;">FPL: ${u.fplTeamName || 'N/A'}</div></div>`;
+                        html += `<div style="padding:12px; border-bottom:1px solid #f0f2f5;"><div style="display:flex; justify-content:space-between;"><div><strong>${escapeHtml(u.username)}</strong><span style="font-size:0.7rem; color:${color}; margin-left:8px;">${status.toUpperCase()}</span></div></div><div style="font-size:0.7rem; color:#666; margin-top:4px;">FPL: ${escapeHtml(u.fplTeamName || 'N/A')}</div></div>`;
                     });
                     document.getElementById('modalTitle').innerHTML = '👥 All Participants';
                     document.getElementById('modalBody').innerHTML = html;
@@ -869,9 +1004,11 @@
                     const s = result.stats;
                     let html = '<p style="margin-bottom:12px;"><strong>Revenue Summary</strong></p>';
                     html += `<div class="detail-row"><span class="label">Total Users</span><span class="value">${s.totalUsers || 0}</span></div>`;
-                    html += `<div class="detail-row"><span class="label">GW Payments</span><span class="value">Ksh ${(s.gwPaid || 0) * 100}</span></div>`;
-                    html += `<div class="detail-row"><span class="label">Monthly Subscriptions</span><span class="value">Ksh ${(s.monthPaid || 0) * 100}</span></div>`;
+                    html += `<div class="detail-row"><span class="label">GW Payments</span><span class="value">Ksh ${s.gwRevenue || 0}</span></div>`;
+                    html += `<div class="detail-row"><span class="label">Monthly Subscriptions</span><span class="value">Ksh ${s.monthRevenue || 0}</span></div>`;
                     html += `<div class="detail-row"><span class="label">VIP Upgrades</span><span class="value">Ksh ${s.vipRevenue || 0}</span></div>`;
+                    html += `<div class="detail-row"><span class="label">Catch-up (debt) Payments</span><span class="value">Ksh ${s.catchupRevenue || 0}</span></div>`;
+                    html += `<div class="detail-row"><span class="label">Pending Payments</span><span class="value">${s.pendingCount || 0}</span></div>`;
                     html += `<div class="detail-row"><span class="label"><strong>Total Revenue</strong></span><span class="value"><strong>Ksh ${s.totalRevenue || 0}</strong></span></div>`;
                     document.getElementById('modalTitle').innerHTML = '💰 Revenue Details';
                     document.getElementById('modalBody').innerHTML = html;
@@ -895,6 +1032,7 @@
                     document.getElementById('dashboardScreen').style.display = 'block';
                     await loadAdminSettings();
                     renderUserTable();
+                    renderPayments();
                     renderGameweekSelector();
                     updateStats();
                     renderChallenges();
@@ -926,6 +1064,7 @@
             document.getElementById('dashboardScreen').style.display = 'block';
             loadAdminSettings().then(() => {
                 renderUserTable();
+                renderPayments();
                 renderGameweekSelector();
                 updateStats();
                 renderChallenges();

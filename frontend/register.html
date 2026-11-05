@@ -351,11 +351,11 @@
                 <div class="form-group">
                     <label>Phone Number <span class="required">*</span></label>
                     <div class="input-with-icon">
-                        <input type="tel" id="phoneNumber" placeholder="2547XX XXX XXX" required>
+                        <input type="tel" id="phoneNumber" placeholder="07XX XXX XXX" required>
                         <span class="input-icon"><i class="fas fa-phone"></i></span>
                     </div>
-                    <div class="hint">Format: 2547XXXXXXXX</div>
-                    <div class="error" id="phoneError">Enter a valid Kenyan number (2547XXXXXXXX)</div>
+                    <div class="hint">e.g. 07XX XXX XXX or 01XX XXX XXX</div>
+                    <div class="error" id="phoneError">Enter a valid Kenyan number, e.g. 07XX XXX XXX or 01XX XXX XXX</div>
                 </div>
 
                 <!-- Email (REQUIRED for OTP) -->
@@ -373,20 +373,20 @@
                 <div class="form-group">
                     <label>Password <span class="required">*</span></label>
                     <div class="input-with-icon">
-                        <input type="password" id="password" placeholder="Create a password" required>
+                        <input type="password" id="password" placeholder="Create a password" required autocomplete="new-password" minlength="8">
                         <span class="input-icon"><i class="fas fa-lock"></i></span>
                         <button type="button" class="toggle-password" onclick="togglePassword('password', this)">
                             <i class="fas fa-eye"></i>
                         </button>
                     </div>
-                    <div class="hint">Minimum 6 characters</div>
+                    <div class="hint">Minimum 8 characters</div>
                     <div class="password-strength" id="passwordStrength">
                         <div class="bar" id="strength1"></div>
                         <div class="bar" id="strength2"></div>
                         <div class="bar" id="strength3"></div>
                         <div class="bar" id="strength4"></div>
                     </div>
-                    <div class="error" id="passwordError">Password must be at least 6 characters</div>
+                    <div class="error" id="passwordError">Password must be at least 8 characters</div>
                 </div>
 
                 <!-- Confirm Password -->
@@ -580,7 +580,7 @@
             bars.forEach(bar => { bar.className = 'bar'; });
 
             let strength = 0;
-            if (password.length >= 6) strength++;
+            if (password.length >= 8) strength++;
             if (password.length >= 10) strength++;
             if (/[A-Z]/.test(password) && /[a-z]/.test(password)) strength++;
             if (/[0-9]/.test(password) && /[!@#$%^&*]/.test(password)) strength++;
@@ -633,7 +633,7 @@
                 document.getElementById('managerNameError').classList.add('show');
                 hasError = true;
             }
-            if (!phoneNumber.match(/^2547\d{8}$/)) {
+            if (!/^(?:\+?254|0)?[17]\d{8}$/.test(phoneNumber.replace(/[\s-]/g, ''))) {
                 document.getElementById('phoneError').classList.add('show');
                 hasError = true;
             }
@@ -641,7 +641,7 @@
                 document.getElementById('emailError').classList.add('show');
                 hasError = true;
             }
-            if (password.length < 6) {
+            if (password.length < 8) {
                 document.getElementById('passwordError').classList.add('show');
                 hasError = true;
             }

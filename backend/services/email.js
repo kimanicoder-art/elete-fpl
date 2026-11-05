@@ -32,12 +32,20 @@ async function sendBrevoEmail(to, subject, htmlContent) {
         console.log('✅ Email sent to:', to);
         return { success: true, data: response.data };
     } catch (error) {
-        console.error('❌ Brevo email failed:', error.response ? error.response.data : error.message);
-        return { success: false, error: error.response ? error.response.data : error.message };
+        const detail = error.response ? JSON.stringify(error.response.data) : error.message;
+        console.error('❌ Brevo email failed:', detail);
+        // Throw so callers know the email (e.g. a login code) was not delivered
+        throw new Error('Email delivery failed: ' + detail);
     }
 }
 
+// Names come from the registration form, so escape them before putting them in HTML
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
 async function sendWelcomeEmail(email, firstName) {
+    firstName = escapeHtml(firstName);
     const html = `<!DOCTYPE html>
 <html><body style="font-family:Arial,sans-serif;background:#f4f7fc;padding:20px;">
 <div style="max-width:500px;margin:0 auto;background:white;border-radius:12px;padding:40px;">
@@ -50,6 +58,7 @@ async function sendWelcomeEmail(email, firstName) {
 }
 
 async function sendVerificationEmail(email, firstName, token) {
+    firstName = escapeHtml(firstName);
     const link = `${process.env.APP_URL}/api/auth/verify?token=${token}`;
     const html = `<!DOCTYPE html>
 <html><body style="font-family:Arial,sans-serif;background:#f4f7fc;padding:20px;">
@@ -64,6 +73,7 @@ async function sendVerificationEmail(email, firstName, token) {
 }
 
 async function sendPasswordResetEmail(email, firstName, otp) {
+    firstName = escapeHtml(firstName);
     const html = `<!DOCTYPE html>
 <html><body style="font-family:Arial,sans-serif;background:#f4f7fc;padding:20px;">
 <div style="max-width:500px;margin:0 auto;background:white;border-radius:12px;padding:40px;">
@@ -78,6 +88,7 @@ async function sendPasswordResetEmail(email, firstName, otp) {
 }
 
 async function sendOTPEmail(email, firstName, otp) {
+    firstName = escapeHtml(firstName);
     const html = `<!DOCTYPE html>
 <html><body style="font-family:Arial,sans-serif;background:#f4f7fc;padding:20px;">
 <div style="max-width:500px;margin:0 auto;background:white;border-radius:12px;padding:40px;">

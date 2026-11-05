@@ -1,5 +1,6 @@
 const express = require('express');
 const axios = require('axios');
+const { auth, adminOnly } = require('../middleware/auth');
 const router = express.Router();
 
 // ============================================
@@ -24,6 +25,16 @@ function getCached(key) {
 function setCached(key, data) {
     cache.set(key, { data, time: Date.now() });
 }
+
+// Only allow plain numbers in IDs that are put into FPL API URLs
+['teamId', 'gw', 'playerId'].forEach(name => {
+  router.param(name, (req, res, next, value) => {
+    if (!/^\d{1,10}$/.test(value)) {
+      return res.status(400).json({ success: false, message: `Invalid ${name}` });
+    }
+    next();
+  });
+});
 
 // ✅ FIXED: fetchFPL no longer throws — returns { data, error } instead
 const fetchFPL = async (endpoint) => {
@@ -128,8 +139,8 @@ router.get('/user-summary/:teamId', async (req, res) => {
 // ============================================
 router.get('/leaderboard', async (req, res) => {
   try {
-    const leagueId = req.query.leagueId || 632579;
-    const page = req.query.page || 1;
+    const leagueId = parseInt(req.query.leagueId) || 632579;
+    const page = parseInt(req.query.page) || 1;
 
     const result = await fetchFPL(`/leagues-classic/${leagueId}/standings/?page=${page}`);
     if (result.error) {
@@ -390,9 +401,9 @@ router.get('/team-stats/:teamId', async (req, res) => {
 // ============================================
 // 10. SYNC FPL DATA
 // ============================================
-router.post('/sync', async (req, res) => {
+router.post('/sync', auth, adminOnly, async (req, res) => {
   try {
-    const leagueId = req.body.leagueId || 632579;
+    const leagueId = parseInt(req.body.leagueId) || 632579;
     const result = await fetchFPL(`/leagues-classic/${leagueId}/standings/`);
     if (result.error) {
       return res.status(503).json({ success: false, message: 'FPL API unavailable' });

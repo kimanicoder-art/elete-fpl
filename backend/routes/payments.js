@@ -1,43 +1,88 @@
 const express = require('express');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
 const router = express.Router();
 const { auth } = require('../middleware/auth');
 const payhero = require('../services/payhero');
 const Payment = require('../models/Payment');
 const User = require('../models/User');
+const { confirmPayment } = require('../services/paymentProcessor');
+const { getSettings, applyDeadlines, debtItems, isGameweekPaid, isMonthPaid } = require('../services/debt');
+const { GW_ENTRY_FEE, VIP_FEE, monthlyFee } = require('../config/pricing');
+
+const PAYMENT_TYPES = ['gameweek', 'monthly', 'vip', 'catchup'];
+
+function callbackUrl() {
+    const base = process.env.PAYHERO_CALLBACK_URL;
+    const secret = process.env.PAYHERO_CALLBACK_SECRET;
+    if (!base || !secret) return base;
+    return base + (base.includes('?') ? '&' : '?') + 'secret=' + encodeURIComponent(secret);
+}
 
 // ============================================
 // PAY FOR GAMEWEEK / MONTHLY / VIP / CATCHUP
+// The server decides what is being paid for and how much.
 // ============================================
 router.post('/pay', auth, async (req, res) => {
     try {
-        const { phone, amount, type, gameweek, month, items } = req.body;
-        const userId = req.user._id;
+        const { phone, type, debtType } = req.body;
 
-        if (!phone || !amount || !type) {
-            return res.status(400).json({ success: false, message: 'Phone, amount, and type required' });
+        if (!PAYMENT_TYPES.includes(type)) {
+            return res.status(400).json({ success: false, message: 'Invalid payment type' });
+        }
+        const cleanPhone = payhero.normalizePhone(phone);
+        if (!cleanPhone) {
+            return res.status(400).json({ success: false, message: 'Enter a valid M-Pesa number, e.g. 07XX XXX XXX or 01XX XXX XXX' });
         }
 
-        const reference = `ELITE-${type.toUpperCase()}-${Date.now()}-${userId.toString().slice(-4)}`;
+        const settings = await getSettings();
+        const user = await User.findById(req.user._id);
+        if (applyDeadlines(user, settings)) await user.save();
+
+        let amount = 0;
+        const metadata = {};
+        const hasDebt = (user.missedGameweeks || []).length > 0 || (user.missedMonths || []).length > 0;
+
+        if (type === 'gameweek') {
+            const gw = Number(settings.currentGameweek);
+            if (settings.entriesOpen === false) return res.status(400).json({ success: false, message: 'Gameweek entries are closed' });
+            if (settings.deadline && new Date() > new Date(settings.deadline)) return res.status(400).json({ success: false, message: 'The deadline for this gameweek has passed' });
+            if (user.suspended || hasDebt) return res.status(400).json({ success: false, message: 'Please clear your outstanding debt first' });
+            if (isGameweekPaid(user, gw)) return res.status(400).json({ success: false, message: `Gameweek ${gw} is already paid` });
+            amount = GW_ENTRY_FEE;
+            metadata.gameweek = gw;
+        } else if (type === 'monthly') {
+            const month = settings.currentMonth;
+            if (user.vipActive) return res.status(400).json({ success: false, message: 'Your VIP pass already covers this month' });
+            if (isMonthPaid(user, month)) return res.status(400).json({ success: false, message: 'This month is already paid' });
+            amount = monthlyFee(settings);
+            metadata.month = month;
+        } else if (type === 'vip') {
+            if (user.vipActive) return res.status(400).json({ success: false, message: 'VIP is already active' });
+            amount = VIP_FEE;
+        } else if (type === 'catchup') {
+            const items = debtItems(user, settings, ['all', 'gw', 'monthly'].includes(debtType) ? debtType : 'all');
+            if (items.length === 0) return res.status(400).json({ success: false, message: 'You have no outstanding debt' });
+            amount = items.reduce((sum, i) => sum + i.amount, 0);
+            metadata.items = items;
+        }
+
+        const reference = `ELITE-${type.toUpperCase()}-${crypto.randomBytes(8).toString('hex')}`;
 
         const payment = new Payment({
-            userId,
+            userId: user._id,
             type,
             amount,
             currency: 'KES',
             status: 'pending',
             gateway: 'payhero',
             externalReference: reference,
-            metadata: { gameweek, month, items }
+            phone: cleanPhone,
+            metadata
         });
         await payment.save();
 
-        const result = await payhero.stkPush(
-            phone,
-            amount,
-            reference,
-            process.env.PAYHERO_CALLBACK_URL,
-            req.user.firstName || 'Elite Player'
-        );
+        const result = await payhero.stkPush(cleanPhone, amount, reference, callbackUrl(), user.firstName || 'Elite Player');
 
         if (!result.success) {
             payment.status = 'failed';
@@ -46,14 +91,16 @@ router.post('/pay', auth, async (req, res) => {
             return res.status(400).json({ success: false, message: result.message });
         }
 
+        payment.payheroReference = result.reference;
         payment.gatewayTransactionId = result.checkoutRequestId;
         await payment.save();
 
         res.json({
             success: true,
             message: 'M-Pesa prompt sent! Check your phone and enter PIN.',
-            reference: result.reference,
-            checkoutRequestId: result.checkoutRequestId
+            paymentId: payment._id,
+            amount,
+            reference
         });
 
     } catch (error) {
@@ -63,98 +110,78 @@ router.post('/pay', auth, async (req, res) => {
 });
 
 // ============================================
-// PAYHERO CALLBACK — marks user as paid directly
+// CHECK A PAYMENT (the page polls this after the STK prompt)
+// ============================================
+router.post('/:id/check', auth, async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(400).json({ success: false, message: 'Invalid payment id' });
+        }
+        let payment = await Payment.findById(req.params.id);
+        if (!payment || (payment.userId.toString() !== req.user._id.toString() && !req.user.isAdmin)) {
+            return res.status(404).json({ success: false, message: 'Payment not found' });
+        }
+        payment = await confirmPayment(payment);
+        res.json({ success: true, status: payment.status, receiptNumber: payment.receiptNumber, notes: payment.notes });
+    } catch (error) {
+        console.error('Payment check error:', error);
+        res.status(500).json({ success: false, message: 'Server error' });
+    }
+});
+
+// ============================================
+// MY PAYMENT HISTORY
+// ============================================
+router.get('/history', auth, async (req, res) => {
+    try {
+        const payments = await Payment.find({ userId: req.user._id })
+            .sort({ createdAt: -1 })
+            .limit(50)
+            .select('type amount status metadata receiptNumber createdAt paidAt');
+        res.json({ success: true, payments });
+    } catch (error) {
+        console.error('Payment history error:', error);
+        res.status(500).json({ success: false, message: 'Server error' });
+    }
+});
+
+// ============================================
+// PAYHERO CALLBACK
+// We only use it as a signal: the payment is confirmed by asking PayHero directly.
+// All work finishes before we reply, because Vercel may stop the function after the reply.
 // ============================================
 router.post('/callback', async (req, res) => {
-    res.status(200).json({ received: true });
+    const secret = process.env.PAYHERO_CALLBACK_SECRET;
+    if (secret && req.query.secret !== secret) {
+        console.warn('PayHero callback rejected: bad secret');
+        return res.status(401).json({ received: false });
+    }
 
     try {
-        const data = req.body;
-        console.log('PayHero Callback:', JSON.stringify(data, null, 2));
+        const body = req.body || {};
+        const r = body.response || body;   // PayHero v2 wraps details in "response"
+        const externalRef = r.ExternalReference || r.external_reference;
 
-        const externalRef = data.external_reference || data.ExternalReference;
-        const status = data.status || data.Status;
-        const amount = data.amount || data.Amount;
-        const receipt = data.receipt_number || data.ReceiptNumber || data.transaction_id;
-
-        if (!externalRef) return;
-
-        const payment = await Payment.findOne({
-            externalReference: externalRef,
-            status: 'pending'
-        });
-
-        if (!payment || payment.status !== 'pending') return;
-
-        if (status === 'SUCCESS' || status === '0' || status === 0 || status === 'COMPLETED') {
-            payment.status = 'completed';
-            payment.receiptNumber = receipt || 'N/A';
-            payment.notes = 'Payment confirmed by PayHero';
-            await payment.save();
-
-            // ✅ DIRECT USER UPDATE — no wallet
-            const user = await User.findById(payment.userId);
-            if (!user) return;
-
-            const meta = payment.metadata || {};
-
-            if (payment.type === 'gameweek') {
-                if (!user.gameweekPaid) user.gameweekPaid = new Map();
-                user.gameweekPaid.set(String(meta.gameweek || 1), true);
-                if (user.missedGameweeks && user.missedGameweeks.length > 0) {
-                    user.missedGameweeks = user.missedGameweeks.filter(gw => gw !== meta.gameweek);
-                }
-            } 
-            else if (payment.type === 'monthly') {
-                if (!user.monthlyPaidMonths) user.monthlyPaidMonths = new Map();
-                user.monthlyPaidMonths.set(meta.month || 'august', true);
-                if (user.missedMonths && user.missedMonths.length > 0) {
-                    user.missedMonths = user.missedMonths.filter(m => m !== meta.month);
-                }
-            } 
-            else if (payment.type === 'vip') {
-                user.vipActive = true;
-                if (user.missedMonths) user.missedMonths = [];
-            } 
-            else if (payment.type === 'catchup' && meta.items) {
-                meta.items.forEach(item => {
-                    if (item.type === 'gameweek') {
-                        if (!user.gameweekPaid) user.gameweekPaid = new Map();
-                        user.gameweekPaid.set(String(item.id), true);
-                        if (user.missedGameweeks) {
-                            user.missedGameweeks = user.missedGameweeks.filter(gw => gw !== item.id);
-                        }
-                    } else if (item.type === 'monthly') {
-                        if (!user.monthlyPaidMonths) user.monthlyPaidMonths = new Map();
-                        user.monthlyPaidMonths.set(item.id, true);
-                        if (user.missedMonths) {
-                            user.missedMonths = user.missedMonths.filter(m => m !== item.id);
-                        }
-                    }
-                });
+        if (typeof externalRef === 'string' && externalRef) {
+            const payment = await Payment.findOne({ externalReference: externalRef });
+            if (payment && payment.status === 'pending') {
+                payment.callbackData = {
+                    status: r.Status ?? r.status,
+                    resultCode: r.ResultCode,
+                    resultDesc: r.ResultDesc,
+                    receipt: r.MpesaReceiptNumber || r.receipt_number,
+                    amount: r.Amount ?? r.amount,
+                    phone: r.Phone
+                };
+                await payment.save();
+                await confirmPayment(payment);
             }
-
-            // Unsuspend if debt is cleared
-            const gwDebt = (user.missedGameweeks || []).length;
-            const monthDebt = (user.missedMonths || []).length;
-            if (gwDebt === 0 && monthDebt === 0) {
-                user.suspended = false;
-                user.restricted = false;
-            }
-
-            await user.save();
-            console.log(`✅ ${payment.type} payment confirmed for ${user.email}`);
-
-        } else {
-            payment.status = 'failed';
-            payment.notes = data.message || `Status: ${status}`;
-            await payment.save();
-            console.log(`❌ Payment failed: ${externalRef} - ${status}`);
         }
-
     } catch (error) {
         console.error('Callback error:', error);
     }
+
+    res.status(200).json({ received: true });
 });
 
 module.exports = router;

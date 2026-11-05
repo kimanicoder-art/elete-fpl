@@ -1,0 +1,100 @@
+// Server-side debt rules. These used to run in the browser, which let members
+// edit their own debt. Now the server is the only place debt is added or removed.
+const Settings = require('../models/Settings');
+const { GW_ENTRY_FEE, MAX_GW_DEBT, MAX_MONTH_DEBT, monthlyFee } = require('../config/pricing');
+
+async function getSettings() {
+    return (await Settings.findOne()) || (await Settings.create({}));
+}
+
+const mapGet = (map, key) => {
+    if (!map) return false;
+    return typeof map.get === 'function' ? !!map.get(String(key)) : !!map[String(key)];
+};
+
+const isGameweekPaid = (user, gw) => mapGet(user.gameweekPaid, gw);
+const isMonthPaid = (user, month) => mapGet(user.monthlyPaidMonths, month);
+
+function recomputeSuspension(user) {
+    const gwDebt = (user.missedGameweeks || []).length;
+    const monthDebt = (user.missedMonths || []).length;
+
+    if (gwDebt >= MAX_GW_DEBT || monthDebt >= MAX_MONTH_DEBT) {
+        if (!user._manualOverride) {
+            user.suspended = true;
+            user.restricted = true;
+        }
+    } else {
+        user.suspended = false;
+        user.restricted = false;
+        if (gwDebt === 0 && monthDebt === 0) user._manualOverride = false;
+    }
+}
+
+// Adds the current gameweek / month to a member's debt once its deadline has passed unpaid.
+// Returns true when the user document changed (caller saves it).
+function applyDeadlines(user, settings, now = new Date()) {
+    if (user.isAdmin) return false;
+    let changed = false;
+    const joined = user.createdAt ? new Date(user.createdAt) : new Date(0);
+
+    const gw = Number(settings.currentGameweek);
+    const gwDeadline = settings.deadline ? new Date(settings.deadline) : null;
+    if (gw && gwDeadline && now > gwDeadline && settings.timerRunning !== false && joined < gwDeadline) {
+        const missed = user.missedGameweeks || [];
+        const waived = user.waivedGameweeks || [];
+        if (!isGameweekPaid(user, gw) && !missed.includes(gw) && !waived.includes(gw)) {
+            user.missedGameweeks = [...missed, gw].sort((a, b) => a - b);
+            changed = true;
+        }
+    }
+
+    const month = settings.currentMonth;
+    const monthDeadline = settings.monthlyDeadline ? new Date(settings.monthlyDeadline) : null;
+    if (month && monthDeadline && now > monthDeadline && !user.vipActive && joined < monthDeadline) {
+        const missed = user.missedMonths || [];
+        const waived = user.waivedMonths || [];
+        if (!isMonthPaid(user, month) && !missed.includes(month) && !waived.includes(month)) {
+            user.missedMonths = [...missed, month];
+            changed = true;
+        }
+    }
+
+    if (changed) recomputeSuspension(user);
+    return changed;
+}
+
+// Debt items a member can pay for. debtType: 'all' | 'gw' | 'monthly'
+function debtItems(user, settings, debtType = 'all') {
+    const items = [];
+    if (debtType === 'all' || debtType === 'gw') {
+        (user.missedGameweeks || []).forEach(gw => items.push({ type: 'gameweek', id: gw, amount: GW_ENTRY_FEE }));
+    }
+    if (debtType === 'all' || debtType === 'monthly') {
+        (user.missedMonths || []).forEach(m => items.push({ type: 'monthly', id: m, amount: monthlyFee(settings) }));
+    }
+    return items;
+}
+
+function markGameweekPaid(user, gw) {
+    if (!user.gameweekPaid) user.gameweekPaid = new Map();
+    user.gameweekPaid.set(String(gw), true);
+    user.missedGameweeks = (user.missedGameweeks || []).filter(x => Number(x) !== Number(gw));
+}
+
+function markMonthPaid(user, month) {
+    if (!user.monthlyPaidMonths) user.monthlyPaidMonths = new Map();
+    user.monthlyPaidMonths.set(String(month), true);
+    user.missedMonths = (user.missedMonths || []).filter(x => x !== month);
+}
+
+module.exports = {
+    getSettings,
+    isGameweekPaid,
+    isMonthPaid,
+    recomputeSuspension,
+    applyDeadlines,
+    debtItems,
+    markGameweekPaid,
+    markMonthPaid
+};
