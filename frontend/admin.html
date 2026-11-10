@@ -88,6 +88,24 @@
         .loading { text-align: center; padding: 40px; color: #5f7d8c; }
         .spinner { display: inline-block; width: 24px; height: 24px; border: 3px solid #e2e8f0; border-top-color: #1e6f5c; border-radius: 50%; animation: spin 1s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
+        .user-summary { display: flex; gap: 10px; flex-wrap: wrap; margin-top: -8px; }
+        .user-summary .pill { background: #f1f5f9; border-radius: 40px; padding: 6px 14px; font-size: 0.78rem; color: #334155; cursor: pointer; border: 1px solid transparent; }
+        .user-summary .pill:hover { border-color: #cbd5e1; }
+        .user-summary .pill strong { color: #1a2c3e; }
+        .user-summary .pill.warn strong { color: #dc2626; }
+        .debt-amount { color: #dc2626; font-weight: 700; }
+        .debt-none { color: #16a34a; font-weight: 600; }
+        .cell-sub { font-size: 0.7rem; color: #64748b; margin-top: 2px; }
+        .ud-section { background: #f8fafc; padding: 14px; border-radius: 12px; margin-bottom: 12px; }
+        .ud-section h4 { margin: 0 0 10px; color: #1e293b; font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .ud-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 0.85rem; }
+        .ud-item:last-child { border-bottom: none; }
+        .ud-item .meta { font-size: 0.72rem; color: #64748b; }
+        .ud-empty { color: #64748b; font-size: 0.82rem; margin: 0; }
+        .ud-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+        .ud-grid > div { background: #f8fafc; padding: 12px; border-radius: 10px; min-width: 0; overflow-wrap: anywhere; }
+        .ud-grid .k { margin: 0 0 4px; color: #94a3b8; font-size: 0.7rem; }
+        .ud-grid .v { margin: 0; font-weight: 600; }
         @media (max-width: 768px) {
             body { padding: 12px; }
             .admin-header { flex-direction: column; text-align: center; padding: 16px 20px; }
@@ -96,6 +114,8 @@
             .user-table { font-size: 0.7rem; }
             .user-table th, .user-table td { padding: 6px 8px !important; }
             .action-btn { padding: 3px 8px; font-size: 0.55rem; }
+            .ud-grid { grid-template-columns: 1fr; }
+            .modal-content { padding: 20px; width: 94%; border-radius: 20px; }
         }
     </style>
 <base target="_blank">
@@ -165,46 +185,6 @@
                 </div>
 
                 <div class="admin-card">
-                    <h2><i class="fas fa-receipt"></i> Payments <span id="pendingPaymentsBadge" class="status-badge status-restricted" style="display:none; margin-left:8px;"></span></h2>
-                    <p style="font-size:0.8rem; color:#666; margin-top:4px;">Every M-Pesa payment and debt clearance, newest first. Pending payments are confirmed automatically with PayHero; use Recheck, or Approve after checking your M-Pesa statement.</p>
-                    <div class="input-group" style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-                        <select id="paymentStatusFilter" onchange="renderPayments()">
-                            <option value="">All statuses</option>
-                            <option value="completed">Completed</option>
-                            <option value="pending">Pending</option>
-                            <option value="failed">Failed</option>
-                        </select>
-                        <select id="paymentTypeFilter" onchange="renderPayments()">
-                            <option value="">All types</option>
-                            <option value="gameweek">Gameweek</option>
-                            <option value="monthly">Monthly</option>
-                            <option value="vip">VIP</option>
-                            <option value="catchup">Catch-up</option>
-                            <option value="waiver">Debt cleared by admin</option>
-                        </select>
-                        <input type="text" id="paymentSearch" placeholder="Search name, phone, team or receipt" oninput="filterPaymentRows()" style="flex:1; min-width:180px;">
-                        <button class="btn-info" onclick="renderPayments()"><i class="fas fa-sync"></i> Refresh</button>
-                    </div>
-                    <div class="user-table">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Member</th>
-                                    <th>Paid For</th>
-                                    <th>Amount</th>
-                                    <th>M-Pesa No.</th>
-                                    <th>Receipt</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="paymentTableBody"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="admin-card">
                     <h2><i class="fas fa-clock"></i> Gameweek Timer Controls</h2>
                     <div class="timer-controls">
                         <div class="control-group">
@@ -257,17 +237,28 @@
                 </div>
 
                 <div class="admin-card">
-                    <h2><i class="fas fa-users"></i> User Management</h2>
+                    <h2><i class="fas fa-users"></i> User Management <span id="pendingPaymentsBadge" class="status-badge status-restricted" style="display:none; margin-left:8px;"></span></h2>
+                    <div class="user-summary" id="userSummary"></div>
+                    <div class="input-group">
+                        <input type="text" id="userSearch" placeholder="Search name, email, phone or FPL team" oninput="filterUserRows()" style="min-width:200px;">
+                        <select id="userFilter" onchange="filterUserRows()" style="flex:0 1 220px;">
+                            <option value="">All users</option>
+                            <option value="debt">Owes money</option>
+                            <option value="pending">Has pending payments</option>
+                            <option value="suspended">Suspended</option>
+                            <option value="vip">VIP</option>
+                        </select>
+                        <button class="btn-info" onclick="renderUserTable()" style="flex:0 0 auto;"><i class="fas fa-sync"></i> Refresh</button>
+                    </div>
                     <div class="user-table">
                         <table>
                             <thead>
                                 <tr>
-                                    <th>Username</th>
-                                    <th>Surname</th>
-                                    <th>FPL Name</th>
-                                    <th>FPL ID</th>
+                                    <th>Member</th>
+                                    <th>FPL Team</th>
                                     <th>Status</th>
-                                    <th>GW Debt</th>
+                                    <th>Debt</th>
+                                    <th>Pending</th>
                                     <th>Monthly</th>
                                     <th>VIP</th>
                                     <th>Actions</th>
@@ -643,52 +634,138 @@
         // ============================================
         // RENDER USER TABLE
         // ============================================
+        const MONTH_NAMES = { august: 'Aug', september: 'Sep', october: 'Oct', november: 'Nov', december: 'Dec', january: 'Jan', february: 'Feb', march: 'Mar', april: 'Apr', may: 'May' };
+        const monthLabel = (m) => MONTH_NAMES[m] || m;
+        const ksh = (n) => 'Ksh ' + Number(n || 0).toLocaleString();
+        let openUserId = null;
+
+        function userStatus(u) {
+            const status = u.suspended ? 'suspended' : (u.restricted ? 'restricted' : (u.vipActive ? 'vip' : 'active'));
+            const statusClass = status === 'suspended' ? 'status-suspended' : (status === 'restricted' ? 'status-restricted' : (status === 'vip' ? 'status-vip' : 'status-active'));
+            return { status, statusClass };
+        }
+
+        function debtBreakdown(u) {
+            const parts = [];
+            const gw = (u.missedGameweeks || []).length;
+            const mo = (u.missedMonths || []).length;
+            if (gw) parts.push(`${gw} GW`);
+            if (mo) parts.push(`${mo} month${mo > 1 ? 's' : ''}`);
+            return parts.join(' · ');
+        }
+
+        function renderUserSummary(users) {
+            const members = users.filter(u => !u.isAdmin);
+            const owing = members.filter(u => u.totalDebt > 0);
+            const totalOwed = owing.reduce((s, u) => s + (u.totalDebt || 0), 0);
+            const pendingUsers = users.filter(u => u.pendingPayments > 0);
+            const pendingCount = users.reduce((s, u) => s + (u.pendingPayments || 0), 0);
+            const suspended = members.filter(u => u.suspended).length;
+
+            const badge = document.getElementById('pendingPaymentsBadge');
+            badge.style.display = pendingCount ? 'inline-block' : 'none';
+            badge.textContent = `${pendingCount} pending payment${pendingCount === 1 ? '' : 's'}`;
+
+            document.getElementById('userSummary').innerHTML = `
+                <span class="pill" onclick="setUserFilter('')"><strong>${members.length}</strong> members</span>
+                <span class="pill ${owing.length ? 'warn' : ''}" onclick="setUserFilter('debt')"><strong>${owing.length}</strong> owe money · <strong>${ksh(totalOwed)}</strong></span>
+                <span class="pill ${pendingCount ? 'warn' : ''}" onclick="setUserFilter('pending')"><strong>${pendingCount}</strong> pending payment${pendingCount === 1 ? '' : 's'} from ${pendingUsers.length} member${pendingUsers.length === 1 ? '' : 's'}</span>
+                <span class="pill ${suspended ? 'warn' : ''}" onclick="setUserFilter('suspended')"><strong>${suspended}</strong> suspended</span>`;
+        }
+
+        function setUserFilter(value) {
+            document.getElementById('userFilter').value = value;
+            filterUserRows();
+        }
+
+        function filterUserRows() {
+            const q = document.getElementById('userSearch').value.trim().toLowerCase();
+            const f = document.getElementById('userFilter').value;
+            let shown = 0;
+            document.querySelectorAll('#userTableBody tr[data-id]').forEach(row => {
+                const u = cachedAdminUsers.find(x => x._id === row.dataset.id);
+                const matchesText = !q || row.dataset.search.includes(q);
+                const matchesFilter = !f
+                    || (f === 'debt' && u.totalDebt > 0)
+                    || (f === 'pending' && u.pendingPayments > 0)
+                    || (f === 'suspended' && u.suspended)
+                    || (f === 'vip' && u.vipActive);
+                const show = matchesText && matchesFilter;
+                row.style.display = show ? '' : 'none';
+                if (show) shown++;
+            });
+            let empty = document.getElementById('userNoMatch');
+            if (!shown && cachedAdminUsers.length) {
+                if (!empty) {
+                    empty = document.createElement('tr');
+                    empty.id = 'userNoMatch';
+                    empty.innerHTML = '<td colspan="8" style="text-align:center; padding:20px; color:#999;">No users match</td>';
+                    document.getElementById('userTableBody').appendChild(empty);
+                }
+            } else if (empty) {
+                empty.remove();
+            }
+        }
+
         function renderUserTable() {
             const tbody = document.getElementById('userTableBody');
-            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px; color:#999;"><div class="spinner"></div> Loading users...</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#999;"><div class="spinner"></div> Loading users...</td></tr>';
 
-            api.getAdminUsers().then(result => {
-                if (result.success && result.users) {
-                    const users = result.users;
-                    cachedAdminUsers = users;
+            return api.getAdminUsers().then(result => {
+                if (!(result.success && result.users)) throw new Error('Failed');
+                // Members with debt or pending payments first, then by name
+                const users = result.users.slice().sort((a, b) =>
+                    ((b.totalDebt > 0) + (b.pendingPayments > 0)) - ((a.totalDebt > 0) + (a.pendingPayments > 0))
+                    || (b.totalDebt || 0) - (a.totalDebt || 0)
+                    || String(a.username).localeCompare(String(b.username)));
+                cachedAdminUsers = users;
+                renderUserSummary(users);
 
-                    if (users.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px; color:#999;">No users found</td></tr>';
-                        return;
-                    }
-
-                    tbody.innerHTML = '';
-                    users.forEach(u => {
-                        const status = u.suspended ? 'suspended' : (u.restricted ? 'restricted' : (u.vipActive ? 'vip' : 'active'));
-                        const statusClass = status === 'suspended' ? 'status-suspended' : (status === 'restricted' ? 'status-restricted' : (status === 'vip' ? 'status-vip' : 'status-active'));
-
-                        const row = document.createElement('tr');
-                        row.innerHTML = `
-                            <td><strong>${escapeHtml(u.username)}</strong></td>
-                            <td>${escapeHtml(u.surname || '-')}</td>
-                            <td><strong>${escapeHtml(u.fplTeamName || 'N/A')}</strong></td>
-                            <td>${escapeHtml(u.fplTeamId || 'N/A')}</td>
-                            <td><span class="status-badge ${statusClass}">${status.toUpperCase()}</span></td>
-                            <td>${(u.missedGameweeks || []).length} weeks</td>
-                            <td style="color: ${u.monthlyPaidMonths && u.monthlyPaidMonths[currentSettings?.currentMonth || 'august'] ? '#16a34a' : '#dc2626'}; font-weight: 600;">
-                                ${u.monthlyPaidMonths && u.monthlyPaidMonths[currentSettings?.currentMonth || 'august'] ? '✅ Yes' : '❌ No'}
-                            </td>
-                            <td style="color: ${u.vipActive ? '#b76e2e' : '#5f7d8c'}; font-weight: ${u.vipActive ? '700' : '400'};">
-                                ${u.vipActive ? '✅ VIP' : 'Standard'}
-                            </td>
-                            <td>
-                                <button class="action-btn" onclick="overrideUser('${u._id}')">Override</button>
-                                <button class="action-btn action-btn-danger" onclick="clearUserDebt('${u._id}')">Clear Debt</button>
-                                <button class="action-btn action-btn-purple" onclick="toggleVIP('${u._id}')">Toggle VIP</button>
-                                <button class="action-btn action-btn-orange" onclick="showUserDetails('${u._id}')">Details</button>
-                            </td>
-                        `;
-                        tbody.appendChild(row);
-                    });
+                if (users.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#999;">No users found</td></tr>';
+                    return;
                 }
-            }).catch(error => {
-                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px; color:#dc2626;">Failed to load users</td></tr>';
+
+                const currentMonth = currentSettings?.currentMonth || 'august';
+                tbody.innerHTML = users.map(u => {
+                    const { status, statusClass } = userStatus(u);
+                    const monthPaid = u.monthlyPaidMonths && u.monthlyPaidMonths[currentMonth];
+                    const debtCell = u.totalDebt > 0
+                        ? `<span class="debt-amount">${ksh(u.totalDebt)}</span><div class="cell-sub">${escapeHtml(debtBreakdown(u))}</div>`
+                        : '<span class="debt-none">None</span>';
+                    const pendingCell = u.pendingPayments > 0
+                        ? `<span class="status-badge status-restricted">${u.pendingPayments}</span><div class="cell-sub">${ksh(u.pendingAmount)}</div>`
+                        : '<span style="color:#94a3b8;">-</span>';
+                    const searchText = [u.username, u.email, u.phoneNumber, u.fplTeamName, u.fplTeamId].join(' ').toLowerCase();
+                    return `<tr data-id="${escapeHtml(u._id)}" data-search="${escapeHtml(searchText)}">
+                        <td><strong>${escapeHtml(u.username)}</strong>${u.isAdmin ? ' <span class="status-badge status-active" style="font-size:0.6rem;padding:2px 8px;">Admin</span>' : ''}<div class="cell-sub">${escapeHtml(u.email || '')}</div></td>
+                        <td><strong>${escapeHtml(u.fplTeamName || 'N/A')}</strong><div class="cell-sub">ID ${escapeHtml(u.fplTeamId || 'N/A')}</div></td>
+                        <td><span class="status-badge ${statusClass}">${status.toUpperCase()}</span></td>
+                        <td>${debtCell}</td>
+                        <td>${pendingCell}</td>
+                        <td style="color: ${monthPaid ? '#16a34a' : '#dc2626'}; font-weight: 600;">${monthPaid ? '✅ Yes' : '❌ No'}</td>
+                        <td style="color: ${u.vipActive ? '#b76e2e' : '#5f7d8c'}; font-weight: ${u.vipActive ? '700' : '400'};">${u.vipActive ? '✅ VIP' : 'Standard'}</td>
+                        <td>
+                            <button class="action-btn action-btn-orange" onclick="showUserDetails('${u._id}')">Details</button>
+                            ${u.totalDebt > 0 ? `<button class="action-btn action-btn-danger" onclick="clearUserDebt('${u._id}')">Clear Debt</button>` : ''}
+                            <button class="action-btn" onclick="overrideUser('${u._id}')">Override</button>
+                            <button class="action-btn action-btn-purple" onclick="toggleVIP('${u._id}')">Toggle VIP</button>
+                        </td>
+                    </tr>`;
+                }).join('');
+                filterUserRows();
+            }).catch(() => {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#dc2626;">Failed to load users</td></tr>';
             });
+        }
+
+        // Reload the table and, if a member's details are open, reload those too
+        function refreshUsers() {
+            renderUserTable();
+            updateStats();
+            if (openUserId && document.getElementById('detailModal').classList.contains('show')) {
+                showUserDetails(openUserId);
+            }
         }
 
         // ============================================
@@ -699,26 +776,42 @@
                 const result = await api.overrideUser(userId);
                 if (result.success) {
                     showToast('✅ User overridden');
-                    renderUserTable();
+                    refreshUsers();
                 }
             } catch (error) {
                 showToast('❌ Failed to override user');
             }
         }
 
+        // Clear all of a member's debt
         async function clearUserDebt(userId) {
             const u = cachedAdminUsers.find(x => x._id === userId);
-            const owed = u ? `${(u.missedGameweeks || []).length} gameweek(s) and ${(u.missedMonths || []).length} month(s)` : 'all debt';
-            if (!confirm(`Clear ${owed} for ${u ? u.username : 'this member'}? They will be unsuspended. This is recorded in Payments as "Debt cleared by admin".`)) return;
+            const owed = u ? `${ksh(u.totalDebt)} (${debtBreakdown(u) || 'no items'})` : 'all debt';
+            if (!confirm(`Clear ${owed} for ${u ? u.username : 'this member'}?\n\nThey will be unsuspended, and the cleared items won't be charged again. This is recorded in their payment history as "Debt cleared by admin".`)) return;
             try {
                 const result = await api.clearUserDebt(userId);
                 if (result.success) {
-                    showToast('💰 Debt cleared');
-                    renderUserTable();
-                    renderPayments();
+                    showToast(result.cleared ? `💰 Cleared ${ksh(result.cleared.amount)}` : '💰 Debt cleared');
+                    refreshUsers();
                 }
             } catch (error) {
-                showToast('❌ Failed to clear debt');
+                showToast('❌ ' + (error.message || 'Failed to clear debt'));
+            }
+        }
+
+        // Clear one gameweek or month
+        async function clearDebtItem(userId, type, id) {
+            const label = type === 'gameweek' ? `Gameweek ${id}` : monthLabel(id);
+            if (!confirm(`Clear ${label} from this member's debt? It won't be charged again.`)) return;
+            const items = type === 'gameweek' ? { gameweeks: [Number(id)] } : { months: [id] };
+            try {
+                const result = await api.clearUserDebt(userId, items);
+                if (result.success) {
+                    showToast(`💰 ${label} cleared`);
+                    refreshUsers();
+                }
+            } catch (error) {
+                showToast('❌ ' + (error.message || 'Failed to clear debt'));
             }
         }
 
@@ -727,163 +820,137 @@
                 const result = await api.toggleVIP(userId);
                 if (result.success) {
                     showToast('👑 VIP toggled');
-                    renderUserTable();
+                    refreshUsers();
                 }
             } catch (error) {
                 showToast('❌ Failed to toggle VIP');
             }
         }
 
-        function showUserDetails(userId) {
-            const u = cachedAdminUsers.find(user => user._id === userId);
-            if (!u) {
-                showToast('❌ User not found');
-                return;
-            }
-
-            const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'N/A';
-            const missedGW = (u.missedGameweeks || []).length;
-            const missedMo = (u.missedMonths || []).length;
-            const monthlyPaid = Object.keys(u.monthlyPaidMonths || {}).length;
-            const gwPaid = Object.keys(u.gameweekPaid || {}).length;
-
-            let html = `
-            <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid #e2e8f0;">
-                <div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#1e6f5c,#2d8a6e);display:flex;align-items:center;justify-content:center;color:white;font-size:1.5rem;font-weight:700;">
-                    ${escapeHtml((u.username || 'U').charAt(0))}
-                </div>
-                <div>
-                    <h3 style="margin:0;font-size:1.2rem;color:#1e293b;">${escapeHtml(u.username || 'Unknown')}</h3>
-                    <p style="margin:4px 0 0;color:#64748b;font-size:0.85rem;">${escapeHtml(u.email || '')}</p>
-                </div>
-                <div style="margin-left:auto;text-align:right;">
-                    ${u.isAdmin ? '<span style="background:#1e6f5c;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;">ADMIN</span>' : ''}
-                    ${u.vipActive ? '<span style="background:#f59e0b;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;margin-left:4px;">VIP</span>' : ''}
-                    ${u.suspended ? '<span style="background:#dc2626;color:white;padding:4px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;margin-left:4px;">SUSPENDED</span>' : ''}
-                </div>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
-                <div style="background:#f8fafc;padding:12px;border-radius:10px;">
-                    <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Phone</p>
-                    <p style="margin:0;font-weight:600;">${escapeHtml(u.phoneNumber || 'N/A')}</p>
-                </div>
-                <div style="background:#f8fafc;padding:12px;border-radius:10px;">
-                    <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Joined</p>
-                    <p style="margin:0;font-weight:600;">${created}</p>
-                </div>
-                <div style="background:#f8fafc;padding:12px;border-radius:10px;">
-                    <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">FPL Team</p>
-                    <p style="margin:0;font-weight:600;">${escapeHtml(u.fplTeamName || 'N/A')}</p>
-                    <p style="margin:2px 0 0;color:#64748b;font-size:0.75rem;">ID: ${escapeHtml(u.fplTeamId || 'N/A')}</p>
-                </div>
-                <div style="background:#f8fafc;padding:12px;border-radius:10px;">
-                    <p style="margin:0 0 4px;color:#94a3b8;font-size:0.7rem;">Surname</p>
-                    <p style="margin:0;font-weight:600;">${escapeHtml(u.surname || 'N/A')}</p>
-                </div>
-            </div>
-            <div style="background:#f8fafc;padding:14px;border-radius:10px;margin-bottom:12px;">
-                <h4 style="margin:0 0 10px;color:#1e293b;font-size:0.9rem;">💰 Payment History</h4>
-                <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;text-align:center;">
-                    <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#1e6f5c;">${monthlyPaid}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">Months Paid</p></div>
-                    <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#1e6f5c;">${gwPaid}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">GWs Paid</p></div>
-                    <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#dc2626;">${missedMo}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">Months Missed</p></div>
-                    <div><p style="margin:0;font-size:1.2rem;font-weight:800;color:#dc2626;">${missedGW}</p><p style="margin:2px 0 0;color:#94a3b8;font-size:0.7rem;">GWs Missed</p></div>
-                </div>
-            </div>`;
-
-            if (missedGW > 0) {
-                html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Gameweeks: ${escapeHtml(u.missedGameweeks.join(', '))}</p></div>`;
-            }
-            if (missedMo > 0) {
-                html += `<div style="background:#fef2f2;padding:10px 14px;border-radius:8px;margin-bottom:10px;"><p style="margin:0;color:#991b1b;font-size:0.8rem;font-weight:600;">❌ Missed Months: ${escapeHtml(u.missedMonths.join(', '))}</p></div>`;
-            }
-
-            html += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-                <button onclick="overrideUser('${u._id}'); closeModal();" style="background:#1e6f5c;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Override</button>
-                <button onclick="clearUserDebt('${u._id}'); closeModal();" style="background:#f59e0b;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Clear Debt</button>
-                <button onclick="toggleVIP('${u._id}'); closeModal();" style="background:#8b5cf6;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.8rem;">Toggle VIP</button>
-            </div>`;
-
-            document.getElementById('modalTitle').innerHTML = '👤 User Details';
-            document.getElementById('modalBody').innerHTML = html;
-            openModal();
-        }
-
         // ============================================
-        // PAYMENTS (who paid what)
+        // USER DETAILS (profile, debt, pending payments, history)
         // ============================================
-        const MONTH_NAMES = { august: 'Aug', september: 'Sep', october: 'Oct', november: 'Nov', december: 'Dec', january: 'Jan', february: 'Feb', march: 'Mar', april: 'Apr', may: 'May' };
-
         function describePayment(p) {
-            const itemText = (items) => items.map(i => i.type === 'gameweek' ? `GW ${i.id}` : (MONTH_NAMES[i.id] || i.id)).join(', ');
+            const itemText = (items) => items.map(i => i.type === 'gameweek' ? `GW ${i.id}` : monthLabel(i.id)).join(', ');
             if (p.type === 'gameweek') return `Gameweek ${p.gameweek ?? '?'}`;
-            if (p.type === 'monthly') return `Monthly: ${MONTH_NAMES[p.month] || p.month || '?'}`;
+            if (p.type === 'monthly') return `Monthly: ${monthLabel(p.month) || '?'}`;
             if (p.type === 'vip') return 'VIP Season Pass';
             if (p.type === 'catchup') return `Catch-up: ${itemText(p.items)}`;
             if (p.type === 'waiver') return `Debt cleared by admin: ${itemText(p.items)}`;
             return p.type;
         }
 
-        function renderPayments() {
-            const tbody = document.getElementById('paymentTableBody');
-            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#999;"><div class="spinner"></div> Loading payments...</td></tr>';
-
-            api.getAdminPayments({
-                status: document.getElementById('paymentStatusFilter').value,
-                type: document.getElementById('paymentTypeFilter').value
-            }).then(result => {
-                const payments = result.payments || [];
-                const pending = payments.filter(p => p.status === 'pending').length;
-                const badge = document.getElementById('pendingPaymentsBadge');
-                badge.style.display = pending ? 'inline-block' : 'none';
-                badge.textContent = `${pending} pending`;
-
-                if (payments.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#999;">No payments found</td></tr>';
-                    return;
-                }
-
-                tbody.innerHTML = payments.map(p => {
-                    const statusClass = p.status === 'completed' ? 'status-active' : (p.status === 'pending' ? 'status-restricted' : 'status-suspended');
-                    const member = p.user
-                        ? `<strong>${escapeHtml(p.user.name)}</strong><div style="font-size:0.7rem;color:#666;">${escapeHtml(p.user.fplTeamName || '')} · ${escapeHtml(p.user.email || '')}</div>`
-                        : '<em>Deleted user</em>';
-                    const actions = p.status === 'pending'
-                        ? `<button class="action-btn" onclick="recheckPayment('${p._id}')">Recheck</button>
-                           <button class="action-btn action-btn-purple" onclick="approvePayment('${p._id}')">Approve</button>`
-                        : (p.approvedBy ? `<span style="font-size:0.7rem;color:#666;">by ${escapeHtml(p.approvedBy)}</span>` : '');
-                    const searchText = [p.user?.name, p.user?.fplTeamName, p.user?.email, p.user?.phoneNumber, p.phone, p.receiptNumber].join(' ').toLowerCase();
-                    return `<tr data-search="${escapeHtml(searchText)}">
-                        <td style="white-space:nowrap;">${escapeHtml(new Date(p.paidAt || p.createdAt).toLocaleString())}</td>
-                        <td>${member}</td>
-                        <td>${escapeHtml(describePayment(p))}</td>
-                        <td><strong>Ksh ${escapeHtml(p.amount)}</strong></td>
-                        <td>${escapeHtml(p.phone || '-')}</td>
-                        <td>${escapeHtml(p.receiptNumber || '-')}</td>
-                        <td><span class="status-badge ${statusClass}" title="${escapeHtml(p.notes || '')}">${escapeHtml(p.status)}</span></td>
-                        <td>${actions}</td>
-                    </tr>`;
-                }).join('');
-                filterPaymentRows();
-            }).catch(() => {
-                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#dc2626;">Failed to load payments</td></tr>';
-            });
+        function paymentRow(p, withActions) {
+            const statusClass = p.status === 'completed' ? 'status-active' : (p.status === 'pending' ? 'status-restricted' : 'status-suspended');
+            const when = new Date(p.paidAt || p.createdAt).toLocaleString();
+            const extra = [p.phone && `M-Pesa ${p.phone}`, p.receiptNumber && p.receiptNumber !== 'N/A' && `Receipt ${p.receiptNumber}`, p.approvedBy && `by ${p.approvedBy}`].filter(Boolean).join(' · ');
+            const actions = withActions
+                ? `<div style="white-space:nowrap;"><button class="action-btn" onclick="recheckPayment('${p._id}')">Recheck</button><button class="action-btn action-btn-purple" onclick="approvePayment('${p._id}')">Approve</button></div>`
+                : `<span class="status-badge ${statusClass}" title="${escapeHtml(p.notes || '')}">${escapeHtml(p.status)}</span>`;
+            return `<div class="ud-item">
+                <div>
+                    <div><strong>${escapeHtml(describePayment(p))}</strong> · ${p.type === 'waiver' ? 'Ksh 0' : ksh(p.amount)}</div>
+                    <div class="meta">${escapeHtml(when)}${extra ? ' · ' + escapeHtml(extra) : ''}</div>
+                </div>
+                ${actions}
+            </div>`;
         }
 
-        function filterPaymentRows() {
-            const q = document.getElementById('paymentSearch').value.trim().toLowerCase();
-            document.querySelectorAll('#paymentTableBody tr[data-search]').forEach(row => {
-                row.style.display = !q || row.dataset.search.includes(q) ? '' : 'none';
-            });
+        async function showUserDetails(userId) {
+            openUserId = userId;
+            const isRefresh = document.getElementById('detailModal').classList.contains('show');
+            if (!isRefresh) {
+                document.getElementById('modalTitle').textContent = '👤 User Details';
+                document.getElementById('modalBody').innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+                openModal();
+            }
+
+            let u, payments;
+            try {
+                const result = await api.getAdminUserDetails(userId);
+                u = result.user;
+                payments = result.payments || [];
+            } catch (error) {
+                document.getElementById('modalBody').innerHTML = `<p class="ud-empty" style="color:#dc2626;">Couldn't load this member: ${escapeHtml(error.message || 'error')}</p>`;
+                return;
+            }
+            if (openUserId !== userId) return; // admin opened someone else meanwhile
+
+            const { status, statusClass } = userStatus(u);
+            const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'N/A';
+            const pending = payments.filter(p => p.status === 'pending');
+            const history = payments.filter(p => p.status !== 'pending');
+            const paidTotal = history.filter(p => p.status === 'completed').reduce((s, p) => s + (p.amount || 0), 0);
+            const waived = [...(u.waivedGameweeks || []).map(g => `GW ${g}`), ...(u.waivedMonths || []).map(monthLabel)];
+
+            const debtItems = (u.debtItems || []).map(i => {
+                const label = i.type === 'gameweek' ? `Gameweek ${i.id}` : `Monthly fee: ${monthLabel(i.id)}`;
+                return `<div class="ud-item">
+                    <span>${escapeHtml(label)}</span>
+                    <span style="display:flex;align-items:center;gap:8px;"><strong class="debt-amount">${ksh(i.amount)}</strong>
+                    <button class="action-btn action-btn-danger" title="Clear this item" onclick="clearDebtItem('${u._id}', '${i.type}', '${escapeHtml(String(i.id))}')"><i class="fas fa-trash"></i> Clear</button></span>
+                </div>`;
+            }).join('');
+
+            const html = `
+            <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;padding-bottom:16px;border-bottom:2px solid #e2e8f0;flex-wrap:wrap;">
+                <div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#1e6f5c,#2d8a6e);display:flex;align-items:center;justify-content:center;color:white;font-size:1.5rem;font-weight:700;flex-shrink:0;">
+                    ${escapeHtml((u.username || 'U').charAt(0))}
+                </div>
+                <div style="min-width:0;">
+                    <h3 style="margin:0;font-size:1.2rem;color:#1e293b;border:none;padding:0;">${escapeHtml(u.username || 'Unknown')}</h3>
+                    <p style="margin:4px 0 0;color:#64748b;font-size:0.85rem;overflow-wrap:anywhere;">${escapeHtml(u.email || '')}</p>
+                </div>
+                <div style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;">
+                    ${u.isAdmin ? '<span class="status-badge status-active">Admin</span>' : ''}
+                    <span class="status-badge ${statusClass}">${status}</span>
+                    ${u.manualOverride ? '<span class="status-badge status-vip" title="Unsuspended by admin until debt is cleared">Override</span>' : ''}
+                </div>
+            </div>
+
+            <div class="ud-grid">
+                <div><p class="k">Phone</p><p class="v">${escapeHtml(u.phoneNumber || 'N/A')}</p></div>
+                <div><p class="k">Joined</p><p class="v">${escapeHtml(created)}</p></div>
+                <div><p class="k">FPL Team</p><p class="v">${escapeHtml(u.fplTeamName || 'N/A')}</p><p class="cell-sub">ID ${escapeHtml(u.fplTeamId || 'N/A')}${u.managerName ? ' · ' + escapeHtml(u.managerName) : ''}</p></div>
+                <div><p class="k">Email verified</p><p class="v">${u.isEmailVerified ? 'Yes' : 'No'}</p></div>
+                <div><p class="k">Total paid</p><p class="v" style="color:#1e6f5c;">${ksh(paidTotal)}</p><p class="cell-sub">${Object.keys(u.gameweekPaid || {}).length} GW${Object.keys(u.gameweekPaid || {}).length === 1 ? '' : 's'} · ${Object.keys(u.monthlyPaidMonths || {}).length} month${Object.keys(u.monthlyPaidMonths || {}).length === 1 ? '' : 's'}${u.vipActive ? ' · VIP' : ''}</p></div>
+                <div><p class="k">Owes</p><p class="v ${u.totalDebt > 0 ? 'debt-amount' : 'debt-none'}">${u.totalDebt > 0 ? ksh(u.totalDebt) : 'Nothing'}</p><p class="cell-sub">${escapeHtml(debtBreakdown(u) || 'No missed gameweeks or months')}</p></div>
+            </div>
+
+            <div class="ud-section" style="${u.totalDebt > 0 ? 'background:#fef2f2;' : ''}">
+                <h4><span>💸 Outstanding debt</span>
+                    ${u.totalDebt > 0 ? `<button class="btn-danger" style="padding:6px 14px;font-size:0.78rem;" onclick="clearUserDebt('${u._id}')"><i class="fas fa-trash"></i> Clear all (${ksh(u.totalDebt)})</button>` : ''}
+                </h4>
+                ${debtItems || '<p class="ud-empty">This member owes nothing.</p>'}
+                ${waived.length ? `<p class="cell-sub" style="margin-top:8px;">Cleared by admin before: ${escapeHtml(waived.join(', '))}</p>` : ''}
+            </div>
+
+            <div class="ud-section" style="${pending.length ? 'background:#fffbeb;' : ''}">
+                <h4><span>⏳ Pending payments ${pending.length ? `(${pending.length})` : ''}</span></h4>
+                ${pending.length
+                    ? `<p class="cell-sub" style="margin:-4px 0 6px;">Recheck asks PayHero again. Approve only after you see the money in your M-Pesa statement.</p>` + pending.map(p => paymentRow(p, true)).join('')
+                    : '<p class="ud-empty">No pending payments.</p>'}
+            </div>
+
+            <div class="ud-section">
+                <h4><span>🧾 Payment history</span></h4>
+                ${history.length ? history.map(p => paymentRow(p, false)).join('') : '<p class="ud-empty">No payments yet.</p>'}
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                <button class="btn-success" style="padding:8px 16px;font-size:0.8rem;" onclick="overrideUser('${u._id}')">Override suspension</button>
+                <button class="btn-secondary" style="padding:8px 16px;font-size:0.8rem;background:#8b5cf6;" onclick="toggleVIP('${u._id}')">Toggle VIP</button>
+            </div>`;
+
+            document.getElementById('modalTitle').textContent = '👤 User Details';
+            document.getElementById('modalBody').innerHTML = html;
         }
 
         async function recheckPayment(paymentId) {
             try {
                 const result = await api.recheckPayment(paymentId);
                 showToast(result.status === 'completed' ? '✅ Payment confirmed' : `Still ${result.status}`);
-                renderPayments();
-                renderUserTable();
-                updateStats();
+                refreshUsers();
             } catch (error) {
                 showToast('❌ ' + error.message);
             }
@@ -895,9 +962,7 @@
             try {
                 await api.approvePayment(paymentId, receipt.trim());
                 showToast('✅ Payment approved');
-                renderPayments();
-                renderUserTable();
-                updateStats();
+                refreshUsers();
             } catch (error) {
                 showToast('❌ ' + error.message);
             }
@@ -1032,7 +1097,6 @@
                     document.getElementById('dashboardScreen').style.display = 'block';
                     await loadAdminSettings();
                     renderUserTable();
-                    renderPayments();
                     renderGameweekSelector();
                     updateStats();
                     renderChallenges();
@@ -1064,7 +1128,6 @@
             document.getElementById('dashboardScreen').style.display = 'block';
             loadAdminSettings().then(() => {
                 renderUserTable();
-                renderPayments();
                 renderGameweekSelector();
                 updateStats();
                 renderChallenges();

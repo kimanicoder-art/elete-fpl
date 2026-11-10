@@ -186,8 +186,13 @@ class EliteFPLAPI {
         return this.request(`/admin/users/${userId}/override`, { method: 'PUT' });
     }
 
-    async clearUserDebt(userId) {
-        return this.request(`/admin/users/${userId}/clear-debt`, { method: 'PUT' });
+    // items (optional): { gameweeks: [3], months: ['august'] } clears only those; omit to clear everything
+    async clearUserDebt(userId, items) {
+        return this.request(`/admin/users/${userId}/clear-debt`, { method: 'PUT', ...(items && { body: items }) });
+    }
+
+    async getAdminUserDetails(userId) {
+        return this.request(`/admin/users/${userId}`);
     }
 
     async toggleVIP(userId) {

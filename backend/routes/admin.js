@@ -5,6 +5,7 @@ const { auth, adminOnly } = require('../middleware/auth');
 const User = require('../models/User');
 const Payment = require('../models/Payment');
 const { getSettings, recomputeSuspension } = require('../services/debt');
+const { GW_ENTRY_FEE, monthlyFee } = require('../config/pricing');
 const { completePayment, confirmPayment } = require('../services/paymentProcessor');
 const router = express.Router();
 
@@ -75,55 +76,85 @@ router.get('/settings', auth, async (req, res) => {
 // ============================================
 // GET ALL USERS (admin only)
 // ============================================
+// Mongoose Maps, plain objects or missing fields -> plain object
+function toPlain(map) {
+  try {
+    if (map && typeof map.entries === 'function') return Object.fromEntries(map);
+    if (map && typeof map === 'object') return map;
+  } catch (e) { /* fall through */ }
+  return {};
+}
+
+// What the member owes right now, item by item, at today's prices
+function debtSummary(u, settings) {
+  const gwFee = GW_ENTRY_FEE;
+  const moFee = monthlyFee(settings);
+  const gws = u.missedGameweeks || [];
+  const months = u.missedMonths || [];
+  return {
+    items: [
+      ...gws.map(gw => ({ type: 'gameweek', id: gw, amount: gwFee })),
+      ...months.map(m => ({ type: 'monthly', id: m, amount: moFee }))
+    ],
+    gwDebtAmount: gws.length * gwFee,
+    monthDebtAmount: months.length * moFee,
+    totalDebt: gws.length * gwFee + months.length * moFee
+  };
+}
+
+function formatUser(u, settings, pending = { count: 0, amount: 0 }) {
+  const debt = debtSummary(u, settings);
+  return {
+    _id: u._id,
+    username: u.firstName + ' ' + u.lastName,
+    firstName: u.firstName,
+    surname: u.lastName,
+    fplTeamName: u.fplTeamName,
+    fplTeamId: u.fplTeamId,
+    managerName: u.managerName,
+    email: u.email,
+    phoneNumber: u.phoneNumber,
+    isAdmin: u.isAdmin,
+    isEmailVerified: u.isEmailVerified,
+    suspended: u.suspended,
+    restricted: u.restricted,
+    vipActive: u.vipActive,
+    manualOverride: !!u._manualOverride,
+    missedGameweeks: u.missedGameweeks || [],
+    missedMonths: u.missedMonths || [],
+    waivedGameweeks: u.waivedGameweeks || [],
+    waivedMonths: u.waivedMonths || [],
+    monthlyPaidMonths: toPlain(u.monthlyPaidMonths),
+    gameweekPaid: toPlain(u.gameweekPaid),
+    debtItems: debt.items,
+    gwDebtAmount: debt.gwDebtAmount,
+    monthDebtAmount: debt.monthDebtAmount,
+    totalDebt: debt.totalDebt,
+    pendingPayments: pending.count,
+    pendingAmount: pending.amount,
+    fplData: u.fplData,
+    createdAt: u.createdAt
+  };
+}
+
+const USER_PRIVATE_FIELDS = '-passwordHash -otpHash -verificationToken -resetOtpHash';
+
 router.get('/users', auth, adminOnly, async (req, res) => {
   try {
-    const users = await User.find().select('-passwordHash -otpHash -verificationToken -resetOtpHash');
-    
-    const formattedUsers = users.map(u => {
-      // Defensive: handle Mongoose Maps, plain objects, or missing fields
-      let gwp = {};
-      let mpm = {};
-      
-      try {
-        if (u.gameweekPaid && typeof u.gameweekPaid.entries === 'function') {
-          gwp = Object.fromEntries(u.gameweekPaid);
-        } else if (u.gameweekPaid && typeof u.gameweekPaid === 'object') {
-          gwp = u.gameweekPaid;
-        }
-      } catch(e) { gwp = {}; }
-      
-      try {
-        if (u.monthlyPaidMonths && typeof u.monthlyPaidMonths.entries === 'function') {
-          mpm = Object.fromEntries(u.monthlyPaidMonths);
-        } else if (u.monthlyPaidMonths && typeof u.monthlyPaidMonths === 'object') {
-          mpm = u.monthlyPaidMonths;
-        }
-      } catch(e) { mpm = {}; }
+    const [users, settings, pendingRows] = await Promise.all([
+      User.find().select(USER_PRIVATE_FIELDS),
+      getSettings(),
+      Payment.aggregate([
+        { $match: { status: 'pending' } },
+        { $group: { _id: '$userId', count: { $sum: 1 }, amount: { $sum: '$amount' } } }
+      ])
+    ]);
+    const pendingByUser = new Map(pendingRows.map(r => [String(r._id), r]));
 
-      return {
-        _id: u._id,
-        username: u.firstName + ' ' + u.lastName,
-        surname: u.lastName,
-        fplTeamName: u.fplTeamName,
-        fplTeamId: u.fplTeamId,
-        email: u.email,
-        phoneNumber: u.phoneNumber,
-        isAdmin: u.isAdmin,
-        isEmailVerified: u.isEmailVerified,
-        suspended: u.suspended,
-        restricted: u.restricted,
-        vipActive: u.vipActive,
-        missedGameweeks: u.missedGameweeks || [],
-        missedMonths: u.missedMonths || [],
-        waivedGameweeks: u.waivedGameweeks || [],
-        waivedMonths: u.waivedMonths || [],
-        monthlyPaidMonths: mpm,
-        gameweekPaid: gwp,
-        createdAt: u.createdAt
-      };
+    res.json({
+      success: true,
+      users: users.map(u => formatUser(u, settings, pendingByUser.get(String(u._id))))
     });
-
-    res.json({ success: true, users: formattedUsers });
   } catch (error) {
     console.error('Get users error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
@@ -133,6 +164,35 @@ router.get('/users', auth, adminOnly, async (req, res) => {
 // ============================================
 // PAYMENTS — who paid what (admin only)
 // ============================================
+function formatPayment(p) {
+  return {
+    _id: p._id,
+    user: p.userId ? {
+      _id: p.userId._id,
+      name: `${p.userId.firstName} ${p.userId.lastName}`,
+      email: p.userId.email,
+      phoneNumber: p.userId.phoneNumber,
+      fplTeamName: p.userId.fplTeamName,
+      fplTeamId: p.userId.fplTeamId
+    } : null,
+    type: p.type,
+    amount: p.amount,
+    status: p.status,
+    phone: p.phone,
+    gameweek: p.metadata?.gameweek,
+    month: p.metadata?.month,
+    items: p.metadata?.items || [],
+    receiptNumber: p.receiptNumber,
+    externalReference: p.externalReference,
+    approvedBy: p.approvedBy,
+    notes: p.notes,
+    createdAt: p.createdAt,
+    paidAt: p.paidAt
+  };
+}
+
+const POPULATE_USER = 'firstName lastName email phoneNumber fplTeamName fplTeamId';
+
 async function listPayments(req, res) {
   try {
     const filter = {};
@@ -144,34 +204,11 @@ async function listPayments(req, res) {
     const payments = await Payment.find(filter)
       .sort({ createdAt: -1 })
       .limit(limit)
-      .populate('userId', 'firstName lastName email phoneNumber fplTeamName fplTeamId');
+      .populate('userId', POPULATE_USER);
 
     res.json({
       success: true,
-      payments: payments.map(p => ({
-        _id: p._id,
-        user: p.userId ? {
-          _id: p.userId._id,
-          name: `${p.userId.firstName} ${p.userId.lastName}`,
-          email: p.userId.email,
-          phoneNumber: p.userId.phoneNumber,
-          fplTeamName: p.userId.fplTeamName,
-          fplTeamId: p.userId.fplTeamId
-        } : null,
-        type: p.type,
-        amount: p.amount,
-        status: p.status,
-        phone: p.phone,
-        gameweek: p.metadata?.gameweek,
-        month: p.metadata?.month,
-        items: p.metadata?.items || [],
-        receiptNumber: p.receiptNumber,
-        externalReference: p.externalReference,
-        approvedBy: p.approvedBy,
-        notes: p.notes,
-        createdAt: p.createdAt,
-        paidAt: p.paidAt
-      }))
+      payments: payments.map(formatPayment)
     });
   } catch (error) {
     console.error('List payments error:', error);
@@ -180,6 +217,31 @@ async function listPayments(req, res) {
 }
 
 router.get('/payments', auth, adminOnly, listPayments);
+
+// One member's full details: profile, debt (item by item), pending and past payments
+router.get('/users/:id', auth, adminOnly, validId, async (req, res) => {
+  try {
+    const [user, settings, payments] = await Promise.all([
+      User.findById(req.params.id).select(USER_PRIVATE_FIELDS),
+      getSettings(),
+      Payment.find({ userId: req.params.id }).sort({ createdAt: -1 }).limit(200).populate('userId', POPULATE_USER)
+    ]);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    const pending = payments.filter(p => p.status === 'pending');
+    res.json({
+      success: true,
+      user: formatUser(user, settings, {
+        count: pending.length,
+        amount: pending.reduce((s, p) => s + (p.amount || 0), 0)
+      }),
+      payments: payments.map(formatPayment)
+    });
+  } catch (error) {
+    console.error('Get user details error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
 router.get('/transactions', auth, adminOnly, listPayments);
 
 // Ask PayHero again about a pending payment
@@ -301,25 +363,46 @@ router.put('/users/:id/override', auth, adminOnly, validId, async (req, res) => 
 });
 
 // Clear (forgive) a member's debt. Recorded as a 'waiver' entry in Payments so there is a trail.
+// Body (optional): { gameweeks: [3, 4], months: ['august'] } clears only those items.
+// With no body, everything the member owes is cleared.
 router.put('/users/:id/clear-debt', auth, adminOnly, validId, async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
-    const gws = user.missedGameweeks || [];
-    const months = user.missedMonths || [];
-    if (gws.length === 0 && months.length === 0 && !user.suspended && !user.restricted) {
+    const owedGws = user.missedGameweeks || [];
+    const owedMonths = user.missedMonths || [];
+    const body = req.body || {};
+    const selective = Array.isArray(body.gameweeks) || Array.isArray(body.months);
+
+    let gws = owedGws;
+    let months = owedMonths;
+    if (selective) {
+      const pickGws = new Set((Array.isArray(body.gameweeks) ? body.gameweeks : []).map(Number));
+      const pickMonths = new Set((Array.isArray(body.months) ? body.months : []).filter(m => typeof m === 'string'));
+      gws = owedGws.filter(gw => pickGws.has(Number(gw)));
+      months = owedMonths.filter(m => pickMonths.has(m));
+      if (gws.length === 0 && months.length === 0) {
+        return res.status(400).json({ success: false, message: 'The member does not owe the selected items' });
+      }
+    } else if (gws.length === 0 && months.length === 0 && !user.suspended && !user.restricted) {
       return res.json({ success: true, message: 'User has no debt' });
     }
 
+    const settings = await getSettings();
+    const before = debtSummary(user, settings);
+
     user.waivedGameweeks = [...new Set([...(user.waivedGameweeks || []), ...gws])];
     user.waivedMonths = [...new Set([...(user.waivedMonths || []), ...months])];
-    user.missedGameweeks = [];
-    user.missedMonths = [];
+    user.missedGameweeks = owedGws.filter(gw => !gws.includes(gw));
+    user.missedMonths = owedMonths.filter(m => !months.includes(m));
     recomputeSuspension(user);
     await user.save();
 
     if (gws.length || months.length) {
+      const gwFee = GW_ENTRY_FEE;
+      const moFee = monthlyFee(settings);
+      const cleared = gws.length * gwFee + months.length * moFee;
       await Payment.create({
         userId: user._id,
         type: 'waiver',
@@ -335,11 +418,18 @@ router.put('/users/:id/clear-debt', auth, adminOnly, validId, async (req, res) =
         },
         approvedBy: req.user.email,
         paidAt: new Date(),
-        notes: 'Debt cleared by admin'
+        notes: `Debt cleared by admin (Ksh ${cleared} forgiven)`
       });
     }
 
-    res.json({ success: true, message: 'Debt cleared' });
+    const after = debtSummary(user, settings);
+    res.json({
+      success: true,
+      message: 'Debt cleared',
+      cleared: { gameweeks: gws, months, amount: before.totalDebt - after.totalDebt },
+      remainingDebt: after.totalDebt,
+      suspended: user.suspended
+    });
   } catch (error) {
     console.error('Clear debt error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
