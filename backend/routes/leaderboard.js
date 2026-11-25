@@ -106,6 +106,6 @@ router.get('/monthly', auth, async (req, res) => { // ✅ Added 'auth' here
   }
 });
 
-// ... (Keep the /fpl-sync route exactly as I provided in the previous message) ...
+// FPL sync lives in routes/fpl.js (POST /api/fpl/sync, admin only)
 
 module.exports = router;

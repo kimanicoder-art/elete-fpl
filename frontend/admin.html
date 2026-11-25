@@ -532,7 +532,7 @@
             showToast('⏳ Syncing FPL data...');
             api.syncFPLData().then(result => {
                 if (result.success) {
-                    showToast('✅ Synced successfully!');
+                    showToast('✅ ' + (result.message || 'Synced successfully!'));
                 } else {
                     showToast('❌ Sync failed');
                 }

@@ -25,6 +25,68 @@ window.escapeHtml = escapeHtml;
 class EliteFPLAPI {
     constructor() {
         this.token = localStorage.getItem('elite_fpl_token');
+        this.logoutTimer = null;
+        // Every session ends at 11:59 PM (Kenya time) each day; the server puts that time in the token
+        if (this.token && this.isSessionExpired()) this.logout();
+        this.scheduleDailyLogout();
+    }
+
+    // ============================================
+    // DAILY LOGOUT (11:59 PM)
+    // ============================================
+
+    // When the current token stops working (ms since epoch), or null if unknown
+    getSessionExpiry() {
+        if (!this.token) return null;
+        try {
+            const part = this.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+            const payload = JSON.parse(atob(part.padEnd(part.length + (4 - part.length % 4) % 4, '=')));
+            return payload.exp ? payload.exp * 1000 : null;
+        } catch {
+            return null;
+        }
+    }
+
+    isSessionExpired() {
+        const expiry = this.getSessionExpiry();
+        return expiry !== null && Date.now() >= expiry;
+    }
+
+    // Log out and send the person to the right login screen
+    forceLogout() {
+        const wasAdmin = this.isAdmin();
+        this.logout();
+        const page = window.location.pathname.split('/').pop();
+        if (page === 'login.html' || page === 'register.html') return;
+        if (wasAdmin || page === 'admin.html') {
+            window.location.reload();
+        } else {
+            window.location.href = 'login.html?session=expired';
+        }
+    }
+
+    // Set a timer for the moment the session ends. Also re-check when the tab
+    // comes back into view, because timers pause while a computer sleeps.
+    scheduleDailyLogout() {
+        if (this.logoutTimer) clearTimeout(this.logoutTimer);
+        this.logoutTimer = null;
+        const expiry = this.getSessionExpiry();
+        if (!expiry) return;
+        const wait = expiry - Date.now();
+        if (wait <= 0) { this.forceLogout(); return; }
+        // setTimeout can't wait more than ~24.8 days; re-schedule if needed
+        this.logoutTimer = setTimeout(() => {
+            if (this.isSessionExpired()) this.forceLogout();
+            else this.scheduleDailyLogout();
+        }, Math.min(wait + 1000, 2147483000));
+
+        if (!this.expiryListeners) {
+            this.expiryListeners = true;
+            const check = () => { if (this.token && this.isSessionExpired()) this.forceLogout(); };
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+            window.addEventListener('focus', check);
+            setInterval(check, 30000);
+        }
     }
 
     async request(endpoint, options = {}) {
@@ -51,6 +113,7 @@ class EliteFPLAPI {
                 this.token = null;
                 localStorage.removeItem('elite_fpl_token');
                 localStorage.removeItem('elite_fpl_user');
+                localStorage.removeItem('elite_fpl_role');
             }
 
             if (!response.ok) {
@@ -92,6 +155,7 @@ class EliteFPLAPI {
             this.token = data.token;
             localStorage.setItem('elite_fpl_token', data.token);
             localStorage.setItem('elite_fpl_user', JSON.stringify(data.user));
+            this.scheduleDailyLogout();
         }
         return data;
     }
@@ -145,6 +209,8 @@ class EliteFPLAPI {
 
     logout() {
         this.token = null;
+        if (this.logoutTimer) clearTimeout(this.logoutTimer);
+        this.logoutTimer = null;
         localStorage.removeItem('elite_fpl_token');
         localStorage.removeItem('elite_fpl_user');
         localStorage.removeItem('elite_fpl_role');
@@ -159,6 +225,7 @@ class EliteFPLAPI {
             this.token = data.token;
             localStorage.setItem('elite_fpl_token', data.token);
             localStorage.setItem('elite_fpl_role', 'admin');
+            this.scheduleDailyLogout();
         }
         return data;
     }
@@ -172,7 +239,7 @@ class EliteFPLAPI {
     }
 
     isLoggedIn() {
-        return !!this.token;
+        return !!this.token && !this.isSessionExpired();
     }
 
     // ============================================

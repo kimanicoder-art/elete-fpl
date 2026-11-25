@@ -151,6 +151,10 @@
         .month-pill.unpaid { background: #fee2e2; color: #dc2626; border-color: #dc2626; }
         .month-pill.upcoming { background: #f8fafc; color: #5f7d8c; border-color: #e2e8f0; }
         .month-pill.current { background: #fef3c7; color: #b76e2e; border-color: #f59e0b; border-width: 2px; }
+        /* Months that have passed are closed: greyed out with a red line through them */
+        .month-pill.closed { position: relative; background: #f1f5f9; color: #94a3b8; border-color: #dc2626; opacity: 0.85; overflow: hidden; }
+        .month-pill.closed::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 2px; background: #dc2626; transform: rotate(-12deg); pointer-events: none; }
+        .month-pill.closed .month-status { color: #dc2626; font-weight: 700; }
         .month-pill.winner { background: linear-gradient(135deg, #fef3c7, #fde68a); color: #92400e; border-color: #f59e0b; border-width: 2px; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25); }
         .month-pill .crown { font-size: 0.5rem; }
         
@@ -1017,11 +1021,12 @@
         // ============================================
         async function loadFPLLeague() {
             try {
-                const result = await api.getFPLLeaderboard(632579);
-                if (!result.success || !result.data) return;
-                
-                const standings = result.data.standings.results;
-                const leagueName = result.data.league?.name || 'Elite FPL League';
+                // Our backend fetches the league from FPL and caches it for 5 minutes.
+                // It returns { success, league, standings: [...] }.
+                const result = await api.getFPLLeaderboard(CONFIG.FPL_LEAGUE_ID);
+                const standings = Array.isArray(result?.standings) ? result.standings : [];
+                if (!result?.success || standings.length === 0) throw new Error('No FPL standings returned');
+                const leagueName = result.league?.name || 'Elite FPL League';
                 
                 fullGWLeaderboard = [...standings].sort((a, b) => (b.event_total || 0) - (a.event_total || 0));
                 fullSeasonLeaderboard = [...standings].sort((a, b) => (b.total || 0) - (a.total || 0));
@@ -1054,8 +1059,8 @@
         async function fetchFPLCurrentGameweek() {
             try {
                 const result = await api.getFPLCurrentGameweek();
-                if (result.success && result.gameweek) {
-                    currentFplGameweek = result.gameweek.id;
+                if (result.success && result.currentGameweek) {
+                    currentFplGameweek = result.currentGameweek;
                     document.getElementById('gwNumber').textContent = currentFplGameweek;
                 }
             } catch (error) {
@@ -1063,12 +1068,12 @@
             }
         }
 
+        // FPL data could not be loaded: keep what is already showing, otherwise say so (no fake names)
         function showMockLeaderboard() {
-            const mockGW = [{ rank: 1, name: "🏆 Nyash United", points: 85 }, { rank: 2, name: "🥈 Maestro XI", points: 72 }, { rank: 3, name: "🥉 Kimani FC", points: 68 }];
-            const mockSeason = [{ rank: 1, name: "Nyash United", totalPoints: 1850 }, { rank: 2, name: "Maestro XI", totalPoints: 1822 }, { rank: 3, name: "Kimani FC", totalPoints: 1776 }, { rank: 4, name: "Samba Kings", totalPoints: 1743 }];
-            renderGWLeaderboard(mockGW);
-            renderSeasonLeaderboard(mockSeason);
-            calculatePrizePools(5);
+            if (fullGWLeaderboard.length || fullSeasonLeaderboard.length) return;
+            const msg = '<div class="rank-item"><span style="color:#999">FPL data is unavailable right now. Retrying in 5 minutes...</span></div>';
+            document.getElementById('gwLeaderboard').innerHTML = msg;
+            document.getElementById('seasonLeaderboard').innerHTML = msg;
         }
 
         function renderGWLeaderboard(data) {
@@ -1077,7 +1082,7 @@
             container.innerHTML = data.map((p, i) => {
                 const medal = ['🥇','🥈','🥉'][i]; const pct = ['45%','27%','18%'][i];
                 const isMotmWinner = Object.values(motmWinners).some(m => m.winners && m.winners.some(w => w.fplTeamId === p.fplTeamId));
-                return `<div class="rank-item ${isMotmWinner ? 'winner' : ''}"><span>${medal} ${p.rank}</span><span><strong>${p.name}</strong>${isMotmWinner ? ' 👑' : ''}</span><span><strong>${p.points} pts</strong> <span style="font-size:0.55rem;color:#5f7d8c;">(${pct})</span></span></div>`;
+                return `<div class="rank-item ${isMotmWinner ? 'winner' : ''}"><span>${medal} ${p.rank}</span><span><strong>${escapeHtml(p.name)}</strong>${isMotmWinner ? ' 👑' : ''}</span><span><strong>${p.points} pts</strong> <span style="font-size:0.55rem;color:#5f7d8c;">(${pct})</span></span></div>`;
             }).join('');
         }
 
@@ -1086,7 +1091,7 @@
             if (!data || data.length === 0) { container.innerHTML = '<div class="rank-item"><span style="color:#999">No data</span></div>'; return; }
             container.innerHTML = data.map(p => {
                 const isMotmWinner = Object.values(motmWinners).some(m => m.winners && m.winners.some(w => w.fplTeamId === p.fplTeamId));
-                return `<div class="rank-item ${isMotmWinner ? 'winner' : ''}"><span>${p.rank}. <strong>${p.name}</strong>${isMotmWinner ? ' 👑' : ''}</span><span>${p.totalPoints.toLocaleString()} pts</span></div>`;
+                return `<div class="rank-item ${isMotmWinner ? 'winner' : ''}"><span>${p.rank}. <strong>${escapeHtml(p.name)}</strong>${isMotmWinner ? ' 👑' : ''}</span><span>${p.totalPoints.toLocaleString()} pts</span></div>`;
             }).join('');
         }
 
@@ -1103,7 +1108,7 @@
                 const isMotmWinner = Object.values(motmWinners).some(m => m.winners && m.winners.some(w => w.fplTeamId === p.entry));
                 html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-bottom:1px solid #f0f2f5;${isTop3 ? 'background:#f0fdf4;' : ''}${isMotmWinner ? 'background:#fef3c7;' : ''}">
                     <span style="font-weight:${isTop3 ? '800' : '400'};width:35px;">${medal}</span>
-                    <span style="flex:1;font-weight:${isTop3 ? '600' : '400'};font-size:0.8rem;"><strong>${p.entry_name || p.player_name || 'Unknown'}</strong>${isMotmWinner ? ' 👑' : ''}</span>
+                    <span style="flex:1;font-weight:${isTop3 ? '600' : '400'};font-size:0.8rem;"><strong>${escapeHtml(p.entry_name || p.player_name || 'Unknown')}</strong>${isMotmWinner ? ' 👑' : ''}</span>
                     <span style="font-weight:${isTop3 ? '700' : '400'};color:${isTop3 ? '#1e6f5c' : '#1a2c3e'};font-size:0.8rem;">${p.event_total || 0} pts</span>
                 </div>`;
             });
@@ -1122,7 +1127,7 @@
                 const isMotmWinner = Object.values(motmWinners).some(m => m.winners && m.winners.some(w => w.fplTeamId === p.entry));
                 html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-bottom:1px solid #f0f2f5;${isTop3 ? 'background:#f0fdf4;' : ''}${isMotmWinner ? 'background:#fef3c7;' : ''}">
                     <span style="font-weight:${isTop3 ? '800' : '400'};width:35px;">${medal}</span>
-                    <span style="flex:1;font-weight:${isTop3 ? '600' : '400'};font-size:0.8rem;"><strong>${p.entry_name || p.player_name || 'Unknown'}</strong>${isMotmWinner ? ' 👑' : ''}</span>
+                    <span style="flex:1;font-weight:${isTop3 ? '600' : '400'};font-size:0.8rem;"><strong>${escapeHtml(p.entry_name || p.player_name || 'Unknown')}</strong>${isMotmWinner ? ' 👑' : ''}</span>
                     <span style="font-weight:${isTop3 ? '700' : '400'};color:${isTop3 ? '#1e6f5c' : '#1a2c3e'};font-size:0.8rem;">${p.total || 0} pts</span>
                 </div>`;
             });
@@ -1228,19 +1233,25 @@
             const container = document.getElementById('monthTracker');
             container.innerHTML = '';
             const currentMonth = adminSettings.monthly.currentMonth || 'august';
+            const currentIndex = Math.max(0, CONFIG.SEASON_MONTHS.findIndex(m => m.key === currentMonth));
             
-            CONFIG.SEASON_MONTHS.forEach(m => {
+            CONFIG.SEASON_MONTHS.forEach((m, index) => {
                 const isPaid = user.monthlyPaidMonths[m.key] || user.vipActive;
-                const isCurrent = m.key === currentMonth;
+                const isCurrent = index === currentIndex;
+                const isClosed = index < currentIndex;   // the month has passed
                 const isMissed = (user.missedMonths || []).includes(m.key);
                 const isMotmWinner = motmWinners[m.key] && motmWinners[m.key].winners && 
                     motmWinners[m.key].winners.some(w => w.fplTeamId === user.fplTeamId);
                 
                 let cls = 'month-pill';
                 let statusText = '';
-                if (isPaid) { cls += ' paid'; statusText = '✅ Paid'; }
-                else if (isMissed) { cls += ' unpaid'; statusText = '❌ Unpaid'; }
-                else if (isCurrent) { cls += ' current'; statusText = '📍 Current'; }
+                if (isClosed) {
+                    // Past months are closed and marked with a red line
+                    cls += ' closed';
+                    statusText = isPaid ? '🔒 Closed · Paid' : isMissed ? '🔒 Closed · Unpaid' : '🔒 Closed';
+                }
+                else if (isCurrent) { cls += isPaid ? ' current paid' : ' current'; statusText = isPaid ? '📍 Current · Paid' : '📍 Current'; }
+                else if (isPaid) { cls += ' upcoming paid'; statusText = '✅ Paid'; }
                 else { cls += ' upcoming'; statusText = '⏳ Upcoming'; }
                 
                 if (isMotmWinner) { cls += ' winner'; }
@@ -1248,7 +1259,7 @@
                 const crown = isMotmWinner ? ' 👑' : '';
                 
                 container.innerHTML += `
-                    <div class="${cls}">
+                    <div class="${cls}" title="${isClosed ? 'This month is closed' : isCurrent ? 'Current month' : 'Upcoming month'}">
                         <div class="month-name">${m.name}${crown}</div>
                         <div class="month-status">${statusText}</div>
                     </div>

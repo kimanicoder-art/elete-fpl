@@ -7,6 +7,7 @@ const User = require('../models/User');
 const Settings = require('../models/Settings');
 const { normalizePhone } = require('../services/payhero');
 const { getSettings, applyDeadlines } = require('../services/debt');
+const { nextDailyLogout, sessionExp } = require('../services/session');
 const { sendVerificationEmail, sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail } = require('../services/email');
 
 const router = express.Router();
@@ -16,7 +17,6 @@ const MAX_CODE_ATTEMPTS = 5;        // wrong codes allowed before the code is th
 const MAX_OTP_RESENDS = 3;          // resends allowed per login attempt
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const OTP_SESSION_MS = 15 * 60 * 1000;
-const SESSION_LENGTH = '12h';
 
 // Hard-check JWT_SECRET at startup
 if (!process.env.JWT_SECRET) {
@@ -257,17 +257,14 @@ router.post('/verify-otp', async (req, res) => {
                 fplTeamId: user.fplTeamId,
                 firstName: user.firstName,
                 lastName: user.lastName,
-                isAdmin: user.isAdmin || false
+                isAdmin: user.isAdmin || false,
+                // Session ends at 11:59 PM Kenya time today (see services/session.js)
+                exp: sessionExp()
             },
-            process.env.JWT_SECRET,
-            { expiresIn: SESSION_LENGTH }
+            process.env.JWT_SECRET
         );
 
-        const now = new Date();
-        const midnight = new Date(now);
-        midnight.setHours(24, 0, 0, 0);
-        const twelveHoursLater = new Date(now.getTime() + 12 * 60 * 60 * 1000);
-        const sessionExpiry = twelveHoursLater < midnight ? twelveHoursLater : midnight;
+        const sessionExpiry = nextDailyLogout();
 
         res.json({
             success: true,
@@ -587,15 +584,16 @@ router.post('/admin-login', async (req, res) => {
                 email: user.email, 
                 isAdmin: true,
                 firstName: user.firstName,
-                lastName: user.lastName
+                lastName: user.lastName,
+                exp: sessionExp()
             },
-            process.env.JWT_SECRET,
-            { expiresIn: SESSION_LENGTH }
+            process.env.JWT_SECRET
         );
 
         res.json({
             success: true,
             token,
+            sessionExpiry: nextDailyLogout(),
             user: {
                 id: user._id,
                 firstName: user.firstName,

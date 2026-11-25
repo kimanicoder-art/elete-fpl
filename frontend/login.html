@@ -705,6 +705,11 @@
         if (api.isLoggedIn()) {
             window.location.href = 'index.html';
         }
+
+        // Sent here by the daily 11:59 PM logout
+        if (new URLSearchParams(window.location.search).get('session') === 'expired') {
+            showError('Your session ended at 11:59 PM. Please log in again.');
+        }
     </script>
 </body>
 </html>

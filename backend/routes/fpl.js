@@ -1,6 +1,9 @@
 const express = require('express');
 const axios = require('axios');
+const mongoose = require('mongoose');
 const { auth, adminOnly } = require('../middleware/auth');
+const FplCache = require('../models/FplCache');
+const User = require('../models/User');
 const router = express.Router();
 
 // ============================================
@@ -9,21 +12,48 @@ const router = express.Router();
 const FPL_API = 'https://fantasy.premierleague.com/api';
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; EliteFPL/1.0)' };
 const TIMEOUT = 8000;
+// Our league. Only this league is served, so nobody can fill the cache with other leagues.
+const LEAGUE_ID = parseInt(process.env.FPL_LEAGUE_ID) || 632579;
 
-// ✅ In-memory cache (5 minutes)
+// Cache: every FPL response is kept for 5 minutes, first in memory and then
+// in MongoDB (shared by all Vercel instances). The frontend only ever calls
+// our backend, so FPL is hit at most once per 5 minutes per endpoint.
 const cache = new Map();
 const CACHE_TTL = 5 * 60 * 1000;
+// bootstrap-static is ~2 MB, too big to copy into MongoDB on every refresh
+const MEMORY_ONLY = (endpoint) => endpoint.startsWith('/bootstrap-static');
 
-function getCached(key) {
+function getCached(key, maxAge = CACHE_TTL) {
     if (cache.has(key)) {
         const { data, time } = cache.get(key);
-        if (Date.now() - time < CACHE_TTL) return data;
+        if (Date.now() - time < maxAge) return data;
     }
     return null;
 }
 
-function setCached(key, data) {
-    cache.set(key, { data, time: Date.now() });
+function setCached(key, data, time = Date.now()) {
+    cache.set(key, { data, time });
+}
+
+const dbReady = () => mongoose.connection.readyState === 1;
+
+async function readDbCache(key) {
+    if (!dbReady()) return null;
+    try {
+        return await FplCache.findOne({ key }).lean();
+    } catch (e) {
+        console.error('FPL cache read error:', e.message);
+        return null;
+    }
+}
+
+async function writeDbCache(key, data) {
+    if (!dbReady()) return;
+    try {
+        await FplCache.updateOne({ key }, { $set: { data, fetchedAt: new Date() } }, { upsert: true });
+    } catch (e) {
+        console.error('FPL cache write error:', e.message);
+    }
 }
 
 // Only allow plain numbers in IDs that are put into FPL API URLs
@@ -36,16 +66,32 @@ function setCached(key, data) {
   });
 });
 
-// ✅ FIXED: fetchFPL no longer throws — returns { data, error } instead
+// fetchFPL never throws — returns { data, error }.
+// Order: fresh memory cache -> fresh MongoDB cache -> FPL API -> last saved copy (stale).
 const fetchFPL = async (endpoint) => {
+  const fresh = getCached(endpoint);
+  if (fresh) return { data: fresh, error: null, cached: true };
+
+  const persist = !MEMORY_ONLY(endpoint);
+  const saved = persist ? await readDbCache(endpoint) : null;
+  if (saved && Date.now() - new Date(saved.fetchedAt).getTime() < CACHE_TTL) {
+    setCached(endpoint, saved.data, new Date(saved.fetchedAt).getTime());
+    return { data: saved.data, error: null, cached: true };
+  }
+
   try {
     const response = await axios.get(`${FPL_API}${endpoint}`, {
       headers: HEADERS,
       timeout: TIMEOUT
     });
+    setCached(endpoint, response.data);
+    if (persist) await writeDbCache(endpoint, response.data);
     return { data: response.data, error: null };
   } catch (error) {
     console.error(`FPL API Error (${endpoint}):`, error.message);
+    // FPL is down or blocked: serve the last good copy rather than nothing
+    const stale = cache.get(endpoint)?.data || saved?.data;
+    if (stale) return { data: stale, error: null, stale: true };
     return { data: null, error: error.message };
   }
 };
@@ -90,10 +136,6 @@ router.get('/user-summary/:teamId', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Valid team ID required' });
     }
 
-    const cacheKey = `fpl-user-${teamId}`;
-    const cached = getCached(cacheKey);
-    if (cached) return res.json({ success: true, data: cached, cached: true });
-
     const result = await fetchFPL(`/entry/${teamId}/`);
 
     // ✅ FIXED: If FPL API fails (blocked IP, timeout, etc), return 503 with manual fallback message
@@ -125,7 +167,6 @@ router.get('/user-summary/:teamId', async (req, res) => {
       transfers: data.total_transfers || 0
     };
 
-    setCached(cacheKey, payload);
     res.json({ success: true, data: payload });
 
   } catch (error) {
@@ -139,8 +180,8 @@ router.get('/user-summary/:teamId', async (req, res) => {
 // ============================================
 router.get('/leaderboard', async (req, res) => {
   try {
-    const leagueId = parseInt(req.query.leagueId) || 632579;
-    const page = parseInt(req.query.page) || 1;
+    const leagueId = LEAGUE_ID;
+    const page = Math.min(Math.max(parseInt(req.query.page) || 1, 1), 20);
 
     const result = await fetchFPL(`/leagues-classic/${leagueId}/standings/?page=${page}`);
     if (result.error) {
@@ -399,23 +440,43 @@ router.get('/team-stats/:teamId', async (req, res) => {
 });
 
 // ============================================
-// 10. SYNC FPL DATA
+// 10. SYNC FPL DATA (admin) — fetches the league fresh and saves each
+// member's points on their profile (used by /api/leaderboard/*)
 // ============================================
 router.post('/sync', auth, adminOnly, async (req, res) => {
   try {
-    const leagueId = parseInt(req.body.leagueId) || 632579;
-    const result = await fetchFPL(`/leagues-classic/${leagueId}/standings/`);
-    if (result.error) {
-      return res.status(503).json({ success: false, message: 'FPL API unavailable' });
+    const leagueId = LEAGUE_ID;
+    const standings = [];
+
+    // Fetch every page of the league, skipping the cache so the data is new
+    for (let page = 1; page <= 20; page++) {
+      const endpoint = `/leagues-classic/${leagueId}/standings/?page=${page}`;
+      cache.delete(endpoint);
+      if (dbReady()) await FplCache.deleteOne({ key: endpoint }).catch(() => {});
+      const result = await fetchFPL(endpoint);
+      if (result.error || result.stale) {
+        if (page === 1) return res.status(503).json({ success: false, message: 'FPL API unavailable' });
+        break;
+      }
+      standings.push(...(result.data.standings?.results || []));
+      if (!result.data.standings?.has_next) break;
     }
 
-    const standings = result.data.standings?.results || [];
+    let updated = 0;
+    for (const entry of standings) {
+      const r = await User.updateOne(
+        { fplTeamId: String(entry.entry) },
+        { $set: { fplData: { totalPoints: entry.total || 0, overallRank: entry.rank, gameweekPoints: entry.event_total || 0 } } }
+      );
+      updated += r.matchedCount;
+    }
 
     res.json({
       success: true,
-      message: 'FPL data synced successfully',
+      message: `FPL data synced: ${updated} member(s) updated from ${standings.length} league teams`,
       data: {
         totalTeams: standings.length,
+        updated,
         syncedAt: new Date().toISOString()
       }
     });
