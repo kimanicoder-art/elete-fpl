@@ -52,7 +52,7 @@ async function sendWelcomeEmail(email, firstName) {
 <h1 style="color:#1e6f5c;text-align:center;">🏆 Elite FPL</h1>
 <h2>Welcome, ${firstName}! 🎉</h2>
 <p>Your account has been created successfully.</p>
-<a href="${process.env.APP_URL}/login.html" style="display:inline-block;background:#1e6f5c;color:white;padding:12px 30px;border-radius:40px;text-decoration:none;">Login to Dashboard</a>
+<a href="${process.env.APP_URL}/login" style="display:inline-block;background:#1e6f5c;color:white;padding:12px 30px;border-radius:40px;text-decoration:none;">Login to Dashboard</a>
 </div></body></html>`;
     return sendBrevoEmail(email, '🏆 Welcome to Elite FPL!', html);
 }

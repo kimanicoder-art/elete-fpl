@@ -141,7 +141,7 @@ router.get('/verify', async (req, res) => {
         user.verificationTokenExpiry = null;
         await user.save();
 
-        res.redirect(`${process.env.APP_URL}/login.html?verified=true`);
+        res.redirect(`${process.env.APP_URL}/login?verified=true`);
 
     } catch (error) {
         console.error('Verification error:', error);

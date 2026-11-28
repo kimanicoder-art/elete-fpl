@@ -245,7 +245,7 @@
                 </form>
 
                 <div class="register-link">
-                    Don't have an account? <a href="register.html">Register here</a>
+                    Don't have an account? <a href="/register">Register here</a>
                 </div>
             </div>
 
@@ -370,7 +370,7 @@
         </div>
     </div>
 
-    <script src="api-client.js"></script>
+    <script src="/api-client.js"></script>
     <script>
         // ============================================
         // STATE
@@ -502,7 +502,7 @@
                 showSuccess('✅ Login successful! Redirecting...');
 
                 setTimeout(() => {
-                    window.location.href = 'index.html';
+                    window.location.href = '/';
                 }, 1500);
 
             } catch (error) {
@@ -703,7 +703,7 @@
         // CHECK IF ALREADY LOGGED IN
         // ============================================
         if (api.isLoggedIn()) {
-            window.location.href = 'index.html';
+            window.location.href = '/';
         }
 
         // Sent here by the daily 11:59 PM logout

@@ -358,7 +358,7 @@
                     <h2>⚔️ Play 1v1 Challenges!</h2>
                     <p>Challenge other players and win real money!</p>
                 </div>
-                <a href="challenges.html" target="_blank" class="challenge-btn">🎯 Challenge</a>
+                <a href="/challenges" target="_blank" class="challenge-btn">🎯 Challenge</a>
             </div>
 
             <div class="stats-row">
@@ -594,7 +594,7 @@
         </div>
     </div>
 
-    <script src="api-client.js"></script>
+    <script src="/api-client.js"></script>
     <script>
         // ============================================
         // CONFIGURATION
@@ -720,7 +720,7 @@
         function handleLogout() {
             api.logout();
             stopDashboardTimers();
-            window.location.href = 'login.html';
+            window.location.href = '/login';
         }
 
         // ============================================
@@ -728,7 +728,7 @@
         // ============================================
         function init() {
             if (!api.isLoggedIn()) {
-                window.location.href = 'login.html';
+                window.location.href = '/login';
                 return;
             }
             loadUserProfile();

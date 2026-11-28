@@ -56,12 +56,13 @@ class EliteFPLAPI {
     forceLogout() {
         const wasAdmin = this.isAdmin();
         this.logout();
-        const page = window.location.pathname.split('/').pop();
-        if (page === 'login.html' || page === 'register.html') return;
-        if (wasAdmin || page === 'admin.html') {
+        // Works for both clean URLs (/login) and old ones (/login.html)
+        const page = window.location.pathname.split('/').pop().replace(/\.html$/, '');
+        if (page === 'login' || page === 'register') return;
+        if (wasAdmin || page === 'admin') {
             window.location.reload();
         } else {
-            window.location.href = 'login.html?session=expired';
+            window.location.href = '/login?session=expired';
         }
     }
 

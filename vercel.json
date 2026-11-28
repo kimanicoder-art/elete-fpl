@@ -25,20 +25,22 @@
       "dest": "backend/server.js"
     },
     {
-      "src": "/login.html",
-      "dest": "/frontend/login.html"
+      "src": "/index\\.html",
+      "status": 308,
+      "headers": {
+        "Location": "/"
+      }
     },
     {
-      "src": "/register.html",
-      "dest": "/frontend/register.html"
+      "src": "/(login|register|admin|challenges)(?:\\.html|/)",
+      "status": 308,
+      "headers": {
+        "Location": "/$1"
+      }
     },
     {
-      "src": "/admin.html",
-      "dest": "/frontend/admin.html"
-    },
-    {
-      "src": "/challenges.html",
-      "dest": "/frontend/challenges.html"
+      "src": "/(login|register|admin|challenges)",
+      "dest": "/frontend/$1.html"
     },
     {
       "src": "/api-client.js",
