@@ -88,8 +88,26 @@ function markMonthPaid(user, month) {
     user.missedMonths = (user.missedMonths || []).filter(x => x !== month);
 }
 
+// Run the deadline check for every member. Debt is otherwise only added when a member
+// opens the site, so this must run before the admin moves to a new gameweek or month
+// (otherwise members who did not log in would never be charged for the old one), and
+// before the admin looks at the user list (so the debts shown are up to date).
+async function settleAllUsers(settings, now = new Date()) {
+    const User = require('../models/User');
+    const users = await User.find({ isAdmin: { $ne: true } });
+    let changed = 0;
+    for (const user of users) {
+        if (applyDeadlines(user, settings, now)) {
+            await user.save();
+            changed++;
+        }
+    }
+    return changed;
+}
+
 module.exports = {
     getSettings,
+    settleAllUsers,
     isGameweekPaid,
     isMonthPaid,
     recomputeSuspension,

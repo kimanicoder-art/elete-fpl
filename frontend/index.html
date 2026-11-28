@@ -682,9 +682,9 @@
             }
            adminSettings.gameweek.entriesOpen = entriesOpen;
     
-            if (adminSettingsFromAPI.deadline) {
-              adminSettings.gameweek.deadline = adminSettingsFromAPI.deadline; 
-            }
+            // null = the admin has not set a deadline for this gameweek yet
+            adminSettings.gameweek.deadline = adminSettingsFromAPI.deadline || null;
+            adminSettings.gameweek.isActive = adminSettingsFromAPI.timerRunning !== false;
     
            const annDiv = document.getElementById('adminAnnouncement');
            if (adminSettingsFromAPI.announcement) {
@@ -709,9 +709,13 @@
           if (adminSettingsFromAPI.currentMonth) {
               adminSettings.monthly.currentMonth = adminSettingsFromAPI.currentMonth;
             }
-          if (adminSettingsFromAPI.monthlyDeadline) {
-              adminSettings.monthly.deadline = adminSettingsFromAPI.monthlyDeadline;
+          adminSettings.monthly.deadline = adminSettingsFromAPI.monthlyDeadline || null;
+          if (adminSettingsFromAPI.monthlyFee) {
+              adminSettings.monthly.fee = Number(adminSettingsFromAPI.monthlyFee);
             }
+          // Show the new deadlines straight away instead of waiting for the next tick
+          updateCountdowns();
+          updateMonthlyTimer();
         }
 
         // ============================================
@@ -1212,10 +1216,8 @@
         function getCatchUpAmount() {
             const gwDebt = (user.missedGameweeks || []).length * CONFIG.GW_ENTRY_FEE;
             let monthDebt = 0;
-            (user.missedMonths || []).forEach(mk => { 
-                const m = CONFIG.SEASON_MONTHS.find(x => x.key === mk); 
-                if (m) monthDebt += m.fee; 
-            });
+            // Same fee the server charges for each missed month
+            (user.missedMonths || []).forEach(() => { monthDebt += getCurrentMonthFee(); });
             return { gwDebt, monthDebt, total: gwDebt + monthDebt };
         }
 
@@ -1448,8 +1450,10 @@
         function closePaymentModal() { document.getElementById('paymentModal').classList.remove('show'); document.getElementById('phoneNumber').value = ''; }
 
         function getCurrentMonthFee() {
+            // The server charges settings.monthlyFee, so show that
+            if (adminSettings.monthly.fee) return adminSettings.monthly.fee;
             const m = CONFIG.SEASON_MONTHS.find(x => x.key === (adminSettings.monthly.currentMonth || 'august'));
-            return m ? m.fee : 100;
+            return m ? m.fee : CONFIG.MONTHLY_FEE;
         }
 
         // ============================================
@@ -1533,33 +1537,32 @@
         // TIMERS
         // ============================================
         function getDeadline() {
-            if (adminSettings.gameweek.deadline) return new Date(adminSettings.gameweek.deadline);
-            const d = new Date();
-            d.setUTCHours(14, 0, 0, 0);
-            const day = d.getUTCDay();
-            if (day === 6 && d.getTime() < Date.now()) d.setUTCDate(d.getUTCDate() + 7);
-            else if (day !== 6) d.setUTCDate(d.getUTCDate() + ((6 - day + 7) % 7));
-            return d;
+            // Only the admin's deadline counts. No deadline = not set yet for this gameweek.
+            return adminSettings.gameweek.deadline ? new Date(adminSettings.gameweek.deadline) : null;
         }
 
         function updateCountdowns() {
             const now = new Date();
-            let deadline = getDeadline();
-
-            if (adminSettingsFromAPI && adminSettingsFromAPI.deadline) {
-                deadline = new Date(adminSettingsFromAPI.deadline);
-            }
-
-            let diff = deadline - now;
+            const deadline = getDeadline();
             const isTimerActive = adminSettings.gameweek.isActive !== false;
             const entriesOpen = adminSettings.gameweek.entriesOpen !== false;
+            const canPay = entriesOpen && !user.suspended && canPayGameweek() && !user.gameweekPaid[adminSettings.gameweek.number];
 
-            if (!isTimerActive || diff <= 0) {
+            if (!deadline) {
+                document.getElementById("gwCountdown").innerHTML = "Deadline not set yet";
+                document.getElementById("nextDeadlineTimer").innerHTML = "Not set";
+                document.getElementById("timerStatus").innerHTML = entriesOpen ? "⏳ ENTRY OPEN" : "🔒 ENTRY CLOSED";
+                document.getElementById("payGWBtn").disabled = !canPay;
+                return;
+            }
+
+            const diff = deadline - now;
+            if (diff <= 0) {
                 document.getElementById("gwCountdown").innerHTML = "00d 00h 00m 00s";
-                document.getElementById("timerStatus").innerHTML = diff <= 0 ? "🔒 ENTRY CLOSED" : "⏸ TIMER PAUSED";
+                document.getElementById("timerStatus").innerHTML = "🔒 ENTRY CLOSED";
                 document.getElementById("payGWBtn").disabled = true;
                 document.getElementById("nextDeadlineTimer").innerHTML = "Closed";
-                if (diff <= 0 && isTimerActive && !user.gameweekPaid[adminSettings.gameweek.number]) {
+                if (isTimerActive && !user.gameweekPaid[adminSettings.gameweek.number]) {
                     refreshProfile();
                 }
                 return;
@@ -1570,20 +1573,16 @@
             const seconds = Math.floor((diff / 1000) % 60);
             document.getElementById("gwCountdown").innerHTML = `${days}d ${hours}h ${minutes}m ${seconds}s`;
             document.getElementById("nextDeadlineTimer").innerHTML = `${days}d ${hours}h`;
-            document.getElementById("timerStatus").innerHTML = "⏳ ENTRY OPEN";
-            const canPay = entriesOpen && !user.suspended && canPayGameweek() && !user.gameweekPaid[adminSettings.gameweek.number];
+            document.getElementById("timerStatus").innerHTML = !entriesOpen ? "🔒 ENTRY CLOSED" : isTimerActive ? "⏳ ENTRY OPEN" : "⏸ TIMER PAUSED";
             document.getElementById("payGWBtn").disabled = !canPay;
         }
 
         function updateMonthlyTimer() {
-            let deadline;
             const now = new Date();
-            if (adminSettings.monthly.deadline) deadline = new Date(adminSettings.monthly.deadline);
-            else { deadline = new Date();
-                deadline.setDate(deadline.getDate() + 30); }
-
-            if (adminSettingsFromAPI && adminSettingsFromAPI.monthlyDeadline) {
-                deadline = new Date(adminSettingsFromAPI.monthlyDeadline);
+            const deadline = adminSettings.monthly.deadline ? new Date(adminSettings.monthly.deadline) : null;
+            if (!deadline) {
+                document.getElementById("monthCountdown").innerHTML = "Not set yet";
+                return;
             }
 
             let diff = deadline - now;
@@ -1609,7 +1608,7 @@
             checkDebtStatus();
             countdownInterval = setInterval(updateCountdowns, 1000);
             monthlyInterval = setInterval(updateMonthlyTimer, 60000);
-            syncInterval = setInterval(() => { syncWithAdmin(); refreshProfile(); }, 2000);
+            syncInterval = setInterval(() => { syncWithAdmin(); refreshProfile(); }, 15000);
             fplInterval = setInterval(loadFPLLeague, 300000);
         }
 
@@ -1689,7 +1688,8 @@
             if (api.isLoggedIn()) {
                 syncAdminSettings();
             }
-            loadAdminSettings();
+            // Settings come only from the server (syncAdminSettings). The old copy in
+            // localStorage could overwrite fresh deadlines with stale ones.
             loadChallenges();
             updateFromAdminSettings();
             updateCountdowns();
@@ -1813,9 +1813,11 @@
         document.getElementById('payGWBtn').addEventListener('click', () => openPaymentModal('gameweek'));
         document.getElementById('payMonthlyBtn').addEventListener('click', () => openPaymentModal('monthly'));
         document.getElementById('upgradeVipBtn').addEventListener('click', () => openPaymentModal('vip'));
+        // Paying for someone else: the member logs in to their own account and enters the
+        // payer's M-Pesa number. The prompt goes to that phone, and the payment counts for the
+        // logged-in member. (This button used to only show a fake "Paying Ksh 100" message.)
         document.getElementById('payForFriendBtn').addEventListener('click', () => {
-            const friend = prompt("Enter friend's username:", "Wanjiku");
-            if (friend) alert(`Paying Ksh 100 for ${friend}.`);
+            alert("To pay for another member:\n\n1. They log in to their own Elite FPL account.\n2. They tap Pay and enter YOUR M-Pesa number.\n3. The M-Pesa prompt comes to your phone. Enter your PIN.\n\nThe payment counts for their account.");
         });
 
         document.querySelectorAll('.modal-overlay').forEach(modal => {

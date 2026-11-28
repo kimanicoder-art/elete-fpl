@@ -1,7 +1,7 @@
 const Payment = require('../models/Payment');
 const User = require('../models/User');
 const payhero = require('./payhero');
-const { markGameweekPaid, markMonthPaid, recomputeSuspension } = require('./debt');
+const { markGameweekPaid, markMonthPaid, recomputeSuspension, isGameweekPaid, isMonthPaid } = require('./debt');
 
 // Give the member what they paid for. Called exactly once per payment.
 async function applyPaymentToUser(payment) {
@@ -9,6 +9,19 @@ async function applyPaymentToUser(payment) {
     if (!user) return;
 
     const meta = payment.metadata || {};
+
+    // If the member had already been given this item (for example two M-Pesa prompts
+    // were both paid), keep the money on record and flag it so the admin can refund it.
+    const already = [];
+    if (payment.type === 'gameweek' && isGameweekPaid(user, meta.gameweek)) already.push(`GW ${meta.gameweek}`);
+    if (payment.type === 'monthly' && isMonthPaid(user, meta.month)) already.push(meta.month);
+    if (payment.type === 'vip' && user.vipActive) already.push('VIP');
+    if (already.length) {
+        await Payment.updateOne({ _id: payment._id }, {
+            notes: `DUPLICATE: member had already paid for ${already.join(', ')}. Refund or credit Ksh ${payment.amount}.`
+        });
+        console.warn(`⚠️ Duplicate payment ${payment._id} for ${user.email}: ${already.join(', ')}`);
+    }
 
     if (payment.type === 'gameweek') {
         markGameweekPaid(user, meta.gameweek);
@@ -75,4 +88,27 @@ async function confirmPayment(payment) {
     return payment;
 }
 
-module.exports = { applyPaymentToUser, completePayment, confirmPayment };
+// Re-check a member's recent pending payments with PayHero. This makes a payment show up
+// even when the PayHero callback never reached us (wrong callback URL, Vercel hiccup) and
+// the member closed the page before the 2-minute check finished.
+async function confirmRecentPending(userId, { maxAgeHours = 24, minAgeSeconds = 15, limit = 3 } = {}) {
+    const now = Date.now();
+    const pending = await Payment.find({
+        userId,
+        status: 'pending',
+        gateway: 'payhero',
+        createdAt: { $gte: new Date(now - maxAgeHours * 3600 * 1000), $lte: new Date(now - minAgeSeconds * 1000) }
+    }).sort({ createdAt: -1 }).limit(limit);
+    let completed = 0;
+    for (const p of pending) {
+        try {
+            const r = await confirmPayment(p);
+            if (r && r.status === 'completed') completed++;
+        } catch (e) {
+            console.error('Pending recheck error:', e.message);
+        }
+    }
+    return completed;
+}
+
+module.exports = { applyPaymentToUser, completePayment, confirmPayment, confirmRecentPending };

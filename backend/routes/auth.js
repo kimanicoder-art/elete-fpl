@@ -8,6 +8,7 @@ const Settings = require('../models/Settings');
 const { normalizePhone } = require('../services/payhero');
 const { getSettings, applyDeadlines } = require('../services/debt');
 const { nextDailyLogout, sessionExp } = require('../services/session');
+const { confirmRecentPending } = require('../services/paymentProcessor');
 const { sendVerificationEmail, sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail } = require('../services/email');
 
 const router = express.Router();
@@ -350,6 +351,8 @@ router.get('/me', async (req, res) => {
         const token = authHeader.split(' ')[1];
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+        // Pick up payments whose PayHero callback never arrived
+        await confirmRecentPending(decoded.userId).catch(e => console.error('Pending recheck failed:', e.message));
         const user = await User.findById(decoded.userId)
             .select('-passwordHash -otpHash -verificationToken -resetOtpHash');
 

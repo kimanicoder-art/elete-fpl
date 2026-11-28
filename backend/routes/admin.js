@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const { auth, adminOnly } = require('../middleware/auth');
 const User = require('../models/User');
 const Payment = require('../models/Payment');
-const { getSettings, recomputeSuspension } = require('../services/debt');
+const { getSettings, recomputeSuspension, settleAllUsers, applyDeadlines } = require('../services/debt');
 const { GW_ENTRY_FEE, monthlyFee } = require('../config/pricing');
 const { completePayment, confirmPayment } = require('../services/paymentProcessor');
 const router = express.Router();
@@ -141,9 +141,11 @@ const USER_PRIVATE_FIELDS = '-passwordHash -otpHash -verificationToken -resetOtp
 
 router.get('/users', auth, adminOnly, async (req, res) => {
   try {
-    const [users, settings, pendingRows] = await Promise.all([
+    // Bring every member's debt up to date first (debt is otherwise only added when they open the site)
+    const settings = await getSettings();
+    await settleAllUsers(settings);
+    const [users, pendingRows] = await Promise.all([
       User.find().select(USER_PRIVATE_FIELDS),
-      getSettings(),
       Payment.aggregate([
         { $match: { status: 'pending' } },
         { $group: { _id: '$userId', count: { $sum: 1 }, amount: { $sum: '$amount' } } }
@@ -221,9 +223,11 @@ router.get('/payments', auth, adminOnly, listPayments);
 // One member's full details: profile, debt (item by item), pending and past payments
 router.get('/users/:id', auth, adminOnly, validId, async (req, res) => {
   try {
-    const [user, settings, payments] = await Promise.all([
+    const settings = await getSettings();
+    const fresh = await User.findById(req.params.id);
+    if (fresh && applyDeadlines(fresh, settings)) await fresh.save();
+    const [user, payments] = await Promise.all([
       User.findById(req.params.id).select(USER_PRIVATE_FIELDS),
-      getSettings(),
       Payment.find({ userId: req.params.id }).sort({ createdAt: -1 }).limit(200).populate('userId', POPULATE_USER)
     ]);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
@@ -281,18 +285,69 @@ router.post('/payments/:id/approve', auth, adminOnly, validId, async (req, res) 
 // ============================================
 // UPDATE SETTINGS (admin only)
 // ============================================
+// Apply admin changes to the settings safely:
+// - Before the gameweek or month changes, every member is checked against the OLD
+//   deadline, so members who did not open the site still get the missed gameweek/month.
+// - A new gameweek/month starts with NO deadline (unless one is sent with the change).
+//   Before, the old (already passed) deadline stayed, and every member was counted as
+//   having missed the new gameweek the moment they opened the site.
+const DATE_SETTINGS = ['deadline', 'monthlyDeadline'];
+
+async function changeSettings(changes) {
+  const settings = await getSettings();
+  const result = { debtAdded: 0, deadlineCleared: false, monthlyDeadlineCleared: false };
+
+  for (const key of DATE_SETTINGS) {
+    if (changes[key] === undefined || changes[key] === null || changes[key] === '') continue;
+    if (isNaN(new Date(changes[key]).getTime())) {
+      const err = new Error(`Invalid date for ${key}`);
+      err.status = 400;
+      throw err;
+    }
+  }
+  if (changes.currentGameweek !== undefined) {
+    const gw = Number(changes.currentGameweek);
+    if (!Number.isInteger(gw) || gw < 1 || gw > 38) {
+      const err = new Error('Gameweek must be between 1 and 38');
+      err.status = 400;
+      throw err;
+    }
+    changes.currentGameweek = gw;
+  }
+
+  const gwChanging = changes.currentGameweek !== undefined && changes.currentGameweek !== Number(settings.currentGameweek);
+  const monthChanging = typeof changes.currentMonth === 'string' && changes.currentMonth !== settings.currentMonth;
+
+  if (gwChanging || monthChanging) {
+    result.debtAdded = await settleAllUsers(settings);
+  }
+
+  Object.keys(changes).forEach(key => {
+    if (key !== '_id' && key !== 'createdAt' && key !== 'updatedAt' && !PRIVATE_SETTINGS.includes(key)) {
+      settings[key] = DATE_SETTINGS.includes(key) && changes[key] ? new Date(changes[key]) : changes[key];
+    }
+  });
+
+  if (gwChanging && !changes.deadline) {
+    settings.deadline = null;
+    result.deadlineCleared = true;
+  }
+  if (monthChanging && !changes.monthlyDeadline) {
+    settings.monthlyDeadline = null;
+    result.monthlyDeadlineCleared = true;
+  }
+
+  settings.updatedAt = new Date();
+  await settings.save();
+  return { settings, ...result };
+}
+
 router.put('/settings', auth, adminOnly, async (req, res) => {
   try {
-    let settings = await getSettings();
-    
-    Object.keys(req.body).forEach(key => {
-      if (key !== '_id' && !PRIVATE_SETTINGS.includes(key)) settings[key] = req.body[key];
-    });
-    settings.updatedAt = new Date();
-    await settings.save();
-    
-    res.json({ success: true, settings: publicSettings(settings) });
+    const { settings, ...result } = await changeSettings({ ...(req.body || {}) });
+    res.json({ success: true, settings: publicSettings(settings), ...result });
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
     console.error('Update settings error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
@@ -303,14 +358,12 @@ router.put('/settings', auth, adminOnly, async (req, res) => {
 // ============================================
 router.put('/gameweek/switch', auth, adminOnly, async (req, res) => {
   try {
-    const { gameweek } = req.body;
+    const { gameweek, deadline } = req.body || {};
     if (!gameweek) return res.status(400).json({ success: false, message: 'Gameweek number required' });
-    
-    const settings = await getSettings();
-    settings.currentGameweek = gameweek;
-    await settings.save();
-    res.json({ success: true, message: `Gameweek switched to ${gameweek}`, currentGameweek: gameweek });
+    const { settings, ...result } = await changeSettings({ currentGameweek: gameweek, ...(deadline ? { deadline } : {}) });
+    res.json({ success: true, message: `Gameweek switched to ${settings.currentGameweek}`, currentGameweek: settings.currentGameweek, settings: publicSettings(settings), ...result });
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -323,7 +376,10 @@ router.put('/gameweek/timer', auth, adminOnly, async (req, res) => {
     if (action === 'start') settings.timerRunning = true;
     if (action === 'stop') settings.timerRunning = false;
     if (action === 'pause') settings.timerRunning = false;
-    if (deadline) settings.deadline = new Date(deadline);
+    if (deadline) {
+      if (isNaN(new Date(deadline).getTime())) return res.status(400).json({ success: false, message: 'Invalid deadline' });
+      settings.deadline = new Date(deadline);
+    }
     await settings.save();
     res.json({ success: true, message: `Timer ${action}`, settings: publicSettings(settings) });
   } catch (error) {

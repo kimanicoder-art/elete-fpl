@@ -11,6 +11,8 @@ const { getSettings, applyDeadlines, debtItems, isGameweekPaid, isMonthPaid } = 
 const { GW_ENTRY_FEE, VIP_FEE, monthlyFee } = require('../config/pricing');
 
 const PAYMENT_TYPES = ['gameweek', 'monthly', 'vip', 'catchup'];
+// How long an unanswered M-Pesa prompt blocks a new one for the same thing
+const PENDING_WINDOW_MS = 3 * 60 * 1000;
 
 function callbackUrl() {
     const base = process.env.PAYHERO_CALLBACK_URL;
@@ -65,6 +67,33 @@ router.post('/pay', auth, async (req, res) => {
             if (items.length === 0) return res.status(400).json({ success: false, message: 'You have no outstanding debt' });
             amount = items.reduce((sum, i) => sum + i.amount, 0);
             metadata.items = items;
+        }
+
+        // Stop a second M-Pesa prompt for the same thing while the first one is still open
+        // (double taps, or paying again because the first prompt was slow), which used to
+        // charge the member twice.
+        const recentPending = await Payment.find({
+            userId: user._id,
+            type,
+            status: 'pending',
+            createdAt: { $gte: new Date(Date.now() - PENDING_WINDOW_MS) }
+        });
+        for (const p of recentPending) {
+            const same = type === 'gameweek' ? Number(p.metadata?.gameweek) === Number(metadata.gameweek)
+                : type === 'monthly' ? p.metadata?.month === metadata.month
+                : true;
+            if (!same) continue;
+            const checked = await confirmPayment(p);
+            if (checked.status === 'completed') {
+                return res.status(400).json({ success: false, message: 'Your earlier payment for this has just been confirmed. Refresh the page.' });
+            }
+            if (checked.status === 'pending') {
+                const wait = Math.max(1, Math.ceil((new Date(p.createdAt).getTime() + PENDING_WINDOW_MS - Date.now()) / 60000));
+                return res.status(409).json({
+                    success: false,
+                    message: `You already have an M-Pesa prompt waiting for this payment. Check your phone. If it did not arrive, try again in ${wait} minute${wait === 1 ? '' : 's'}.`
+                });
+            }
         }
 
         const reference = `ELITE-${type.toUpperCase()}-${crypto.randomBytes(8).toString('hex')}`;

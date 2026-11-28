@@ -376,8 +376,14 @@
             document.getElementById('enableEntries').checked = currentSettings.entriesOpen !== false;
             document.getElementById('entryStatusLabel').textContent = currentSettings.entriesOpen !== false ? 'Entries Open' : 'Entries Closed';
 
+            const gwDeadlineEl = document.getElementById('currentDeadlineDisplay');
             if (currentSettings.deadline) {
-                document.getElementById('currentDeadlineDisplay').textContent = 'Current Deadline: ' + new Date(currentSettings.deadline).toLocaleString();
+                const passed = new Date(currentSettings.deadline) < new Date();
+                gwDeadlineEl.textContent = 'Current Deadline: ' + new Date(currentSettings.deadline).toLocaleString() + (passed ? ' (passed)' : '');
+                gwDeadlineEl.style.color = passed ? '#b91c1c' : '#666';
+            } else {
+                gwDeadlineEl.textContent = '⚠️ No deadline set for GW ' + (currentSettings.currentGameweek || 1) + '. Set one below, or nobody is charged for missing it.';
+                gwDeadlineEl.style.color = '#b45309';
             }
 
             document.getElementById('globalAnnouncement').value = currentSettings.announcement || '';
@@ -389,9 +395,9 @@
                 document.getElementById('currentMonthLabel').textContent = selected.text;
                 document.getElementById('currentMonthFeeLabel').textContent = selected.getAttribute('data-fee');
             }
-            if (currentSettings.monthlyDeadline) {
-                document.getElementById('currentMonthlyDeadline').textContent = new Date(currentSettings.monthlyDeadline).toLocaleDateString();
-            }
+            document.getElementById('currentMonthlyDeadline').textContent = currentSettings.monthlyDeadline
+                ? new Date(currentSettings.monthlyDeadline).toLocaleString()
+                : '⚠️ Not set. Set one, or nobody is charged for missing this month.';
         }
 
         // ============================================
@@ -423,8 +429,23 @@
             }
         }
 
-        function extendTimer() {
-            showToast('⏰ Timer extended by 30 minutes.');
+        // Moves the gameweek deadline 30 minutes later (from now if it already passed).
+        // This button used to only show a message and change nothing.
+        async function extendTimer() {
+            const current = currentSettings?.deadline ? new Date(currentSettings.deadline) : null;
+            if (!current) { showToast('⚠️ Set a deadline first'); return; }
+            const base = current > new Date() ? current : new Date();
+            const next = new Date(base.getTime() + 30 * 60 * 1000);
+            try {
+                const result = await api.updateSettings({ deadline: next.toISOString() });
+                if (result.success) {
+                    currentSettings = result.settings;
+                    updateAdminUI();
+                    showToast('⏰ Deadline moved to ' + next.toLocaleString());
+                }
+            } catch (error) {
+                showToast('❌ Failed to extend: ' + error.message);
+            }
         }
 
         async function closeGameweek() {
@@ -549,6 +570,11 @@
             const selected = select.options[select.selectedIndex];
             const month = select.value;
             const fee = selected.getAttribute('data-fee');
+            if (currentSettings && month === currentSettings.currentMonth) return;
+            if (!confirm('Switch the current month to ' + selected.text + '?\n\nMembers who did not pay the old month by its deadline will get it as debt. The new month starts with no deadline: set one next.')) {
+                if (currentSettings) select.value = currentSettings.currentMonth;
+                return;
+            }
 
             try {
                 const result = await api.updateSettings({ currentMonth: month, monthlyFee: parseInt(fee) });
@@ -556,10 +582,13 @@
                     currentSettings = result.settings;
                     document.getElementById('currentMonthLabel').textContent = selected.text;
                     document.getElementById('currentMonthFeeLabel').textContent = fee;
-                    showToast('📆 Month updated to ' + selected.text);
+                    updateAdminUI();
+                    showToast('📆 Month updated to ' + selected.text + (result.debtAdded ? ` (${result.debtAdded} member(s) got debt for the old month)` : '') + '. Now set the payment deadline.');
+                    renderUserTable();
                 }
             } catch (error) {
-                showToast('❌ Failed to update month');
+                showToast('❌ Failed to update month: ' + error.message);
+                if (currentSettings) select.value = currentSettings.currentMonth;
             }
         }
 
@@ -613,14 +642,17 @@
                 if (i === (currentSettings?.currentGameweek || 28)) btn.classList.add('active');
                 btn.onclick = function(gw) {
                     return async function() {
+                        if (gw === Number(currentSettings?.currentGameweek)) return;
+                        if (!confirm('Switch to Gameweek ' + gw + '?\n\nMembers who did not pay GW ' + (currentSettings?.currentGameweek || '?') + ' before its deadline will get it as debt. GW ' + gw + ' starts with no deadline: set one next.')) return;
                         try {
                             const result = await api.updateSettings({ currentGameweek: gw });
                             if (result.success) {
                                 currentSettings = result.settings;
                                 document.querySelectorAll('.gameweek-badge').forEach(b => b.classList.remove('active'));
                                 this.classList.add('active');
-                                document.getElementById('currentGWLabel').textContent = gw;
-                                showToast('Switched to Gameweek ' + gw);
+                                updateAdminUI();
+                                showToast('Switched to Gameweek ' + gw + (result.debtAdded ? ` (${result.debtAdded} member(s) got debt for the old GW)` : '') + '. Now set the deadline.');
+                                renderUserTable();
                             }
                         } catch (error) {
                             showToast('❌ Failed to switch gameweek');

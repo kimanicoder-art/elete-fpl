@@ -111,10 +111,17 @@ class EliteFPLAPI {
 
             // Handle 401 - token expired/invalid
             if (response.status === 401) {
+                const hadToken = !!this.token;
                 this.token = null;
                 localStorage.removeItem('elite_fpl_token');
                 localStorage.removeItem('elite_fpl_user');
                 localStorage.removeItem('elite_fpl_role');
+                // The session ended on the server (11:59 PM, new JWT_SECRET, or the phone's
+                // clock is wrong): go to the login page instead of leaving a half-working page.
+                const isLoginCall = /^\/auth\/(login|verify-otp|resend-otp|admin-login|register|forgot-password|reset-password)/.test(endpoint);
+                if (hadToken && !isLoginCall) {
+                    setTimeout(() => this.forceLogout(), 0);
+                }
             }
 
             if (!response.ok) {
