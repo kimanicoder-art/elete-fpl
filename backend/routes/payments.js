@@ -37,6 +37,12 @@ router.post('/pay', auth, async (req, res) => {
             return res.status(400).json({ success: false, message: 'Enter a valid M-Pesa number, e.g. 07XX XXX XXX or 01XX XXX XXX' });
         }
 
+        // Payments go to the account that is logged in. An admin account is not a player,
+        // so a payment made from it would not count for anyone.
+        if (req.user.isAdmin) {
+            return res.status(403).json({ success: false, message: 'You are logged in as admin. Log out, then log in with your player account to pay.' })
+        }
+
         const settings = await getSettings();
         const user = await User.findById(req.user._id);
         if (applyDeadlines(user, settings)) await user.save();

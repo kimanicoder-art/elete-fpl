@@ -6,7 +6,7 @@ const User = require('../models/User');
 const Payment = require('../models/Payment');
 const { getSettings, recomputeSuspension, settleAllUsers, applyDeadlines } = require('../services/debt');
 const { GW_ENTRY_FEE, monthlyFee } = require('../config/pricing');
-const { completePayment, confirmPayment } = require('../services/paymentProcessor');
+const { completePayment, confirmPayment, applyPaymentToUser, removePaymentFromUser } = require('../services/paymentProcessor');
 const router = express.Router();
 
 // Fields members must never see or change through the settings endpoints
@@ -278,6 +278,46 @@ router.post('/payments/:id/approve', auth, adminOnly, validId, async (req, res) 
     res.json({ success: true, status: updated.status });
   } catch (error) {
     console.error('Approve payment error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// Move a completed payment to another member (for example it was paid while logged in
+// as admin, or on the wrong account). The first account loses it, the new one gets it.
+router.post('/payments/:id/reassign', auth, adminOnly, validId, async (req, res) => {
+  try {
+    const targetId = req.body && req.body.userId;
+    if (!mongoose.isValidObjectId(targetId)) return res.status(400).json({ success: false, message: 'Choose a member' });
+
+    const payment = await Payment.findById(req.params.id);
+    if (!payment) return res.status(404).json({ success: false, message: 'Payment not found' });
+    if (payment.status !== 'completed') return res.status(400).json({ success: false, message: 'Only completed payments can be moved. Recheck or approve it first.' });
+    if (payment.type === 'waiver') return res.status(400).json({ success: false, message: 'Cleared-debt records cannot be moved' });
+    if (String(payment.userId) === String(targetId)) return res.status(400).json({ success: false, message: 'The payment is already on this member' });
+
+    const [from, to] = await Promise.all([User.findById(payment.userId), User.findById(targetId)]);
+    if (!to) return res.status(404).json({ success: false, message: 'Member not found' });
+    if (to.isAdmin) return res.status(400).json({ success: false, message: 'Payments cannot be moved to an admin account' });
+
+    // Claim the payment first so two clicks can't move it twice
+    const fromName = from ? `${from.firstName} ${from.lastName}` : 'unknown account';
+    const moved = await Payment.findOneAndUpdate(
+      { _id: payment._id, userId: payment.userId, status: 'completed' },
+      {
+        userId: to._id,
+        notes: `Moved from ${fromName} by ${req.user.email} on ${new Date().toISOString().slice(0, 10)}`
+          + (payment.notes ? ` (was: ${payment.notes})` : '')
+      },
+      { new: true }
+    );
+    if (!moved) return res.status(409).json({ success: false, message: 'This payment was just changed. Refresh and try again.' });
+
+    await removePaymentFromUser(payment);   // old owner (payment still has the old userId here)
+    await applyPaymentToUser(moved);        // new owner
+
+    res.json({ success: true, message: `Payment moved to ${to.firstName} ${to.lastName}` });
+  } catch (error) {
+    console.error('Reassign payment error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });

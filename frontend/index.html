@@ -756,6 +756,17 @@
 
         function showDashboard() {
             document.getElementById('dashboardScreen').style.display = 'block';
+            if (currentUser && currentUser.isAdmin) {
+                // Payments count for the logged-in account, and the admin account is not a player
+                if (!document.getElementById('adminAccountWarning')) {
+                    const warn = document.createElement('div');
+                    warn.id = 'adminAccountWarning';
+                    warn.style.cssText = 'background:#fef3c7; padding:10px 14px; border-radius:14px; margin-bottom:12px; border-left:4px solid #d97706; font-size:0.8rem;';
+                    warn.innerHTML = '⚠️ <strong>You are logged in as ADMIN.</strong> Payments are turned off here. Log out and log in with your player account to pay.';
+                    const ann = document.getElementById('adminAnnouncement');
+                    ann.parentNode.insertBefore(warn, ann);
+                }
+            }
             loadUserData();
             syncAdminSettings();
             startDashboard();
@@ -1439,6 +1450,7 @@
         // ============================================
         function openPaymentModal(type) {
             if (type === 'gameweek' && !canPayGameweek()) { openCatchUpModal(); return; }
+            if (user.isAdmin) { alert('You are logged in as admin. Log out, then log in with your player account to pay.'); return; }
             paymentType = type;
             const text = type === 'gameweek' ? `Pay Ksh ${CONFIG.GW_ENTRY_FEE} for Gameweek` : 
                          type === 'monthly' ? `Pay Ksh ${getCurrentMonthFee()} for Monthly` : 
@@ -1492,6 +1504,7 @@
         // processCatchUpPayment() — REPLACED with api.pay()
         // ============================================
         async function processCatchUpPayment() {
+            if (user.isAdmin) { alert('You are logged in as admin. Log out, then log in with your player account to pay.'); return; }
             const normalized = normalizeMpesaPhone(document.getElementById('catchUpPhone').value);
             if (!normalized) {
                 alert('Enter valid M-Pesa number: 07XX XXX XXX or 01XX XXX XXX');

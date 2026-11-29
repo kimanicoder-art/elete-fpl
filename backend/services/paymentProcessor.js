@@ -111,4 +111,32 @@ async function confirmRecentPending(userId, { maxAgeHours = 24, minAgeSeconds = 
     return completed;
 }
 
-module.exports = { applyPaymentToUser, completePayment, confirmPayment, confirmRecentPending };
+// Take back what a completed payment gave to a member (used when the admin moves a
+// payment to the right member). Missed items come back as debt only if their deadline
+// has passed; the normal deadline check does that.
+async function removePaymentFromUser(payment) {
+    const user = await User.findById(payment.userId);
+    if (!user || user.isAdmin) return;   // admins are never charged, nothing to undo
+    const meta = payment.metadata || {};
+    const unmarkGw = (gw) => { if (user.gameweekPaid) user.gameweekPaid.delete(String(gw)); };
+    const unmarkMonth = (m) => { if (user.monthlyPaidMonths) user.monthlyPaidMonths.delete(String(m)); };
+
+    if (payment.type === 'gameweek') unmarkGw(meta.gameweek);
+    else if (payment.type === 'monthly') unmarkMonth(meta.month);
+    else if (payment.type === 'vip') user.vipActive = false;
+    else if (payment.type === 'catchup') {
+        (meta.items || []).forEach(item => {
+            if (item.type === 'gameweek') {
+                unmarkGw(item.id);
+                if (!(user.missedGameweeks || []).includes(Number(item.id))) user.missedGameweeks = [...(user.missedGameweeks || []), Number(item.id)].sort((a, b) => a - b);
+            } else if (item.type === 'monthly') {
+                unmarkMonth(item.id);
+                if (!(user.missedMonths || []).includes(item.id)) user.missedMonths = [...(user.missedMonths || []), item.id];
+            }
+        });
+    }
+    recomputeSuspension(user);
+    await user.save();
+}
+
+module.exports = { applyPaymentToUser, removePaymentFromUser, completePayment, confirmPayment, confirmRecentPending };

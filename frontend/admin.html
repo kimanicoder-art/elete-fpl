@@ -878,11 +878,15 @@
             const extra = [p.phone && `M-Pesa ${p.phone}`, p.receiptNumber && p.receiptNumber !== 'N/A' && `Receipt ${p.receiptNumber}`, p.approvedBy && `by ${p.approvedBy}`].filter(Boolean).join(' · ');
             const actions = withActions
                 ? `<div style="white-space:nowrap;"><button class="action-btn" onclick="recheckPayment('${p._id}')">Recheck</button><button class="action-btn action-btn-purple" onclick="approvePayment('${p._id}')">Approve</button></div>`
-                : `<span class="status-badge ${statusClass}" title="${escapeHtml(p.notes || '')}">${escapeHtml(p.status)}</span>`;
+                : `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;" id="pay-${p._id}">
+                    <span class="status-badge ${statusClass}" title="${escapeHtml(p.notes || '')}">${escapeHtml(p.status)}</span>
+                    ${p.status === 'completed' && p.type !== 'waiver' ? `<button class="action-btn" title="Give this payment to another member" onclick="startMovePayment('${p._id}')">Move</button>` : ''}
+                </div>`;
             return `<div class="ud-item">
                 <div>
                     <div><strong>${escapeHtml(describePayment(p))}</strong> · ${p.type === 'waiver' ? 'Ksh 0' : ksh(p.amount)}</div>
                     <div class="meta">${escapeHtml(when)}${extra ? ' · ' + escapeHtml(extra) : ''}</div>
+                    ${p.notes && /^(Moved from|DUPLICATE)/.test(p.notes) ? `<div class="meta" style="color:#b45309;">${escapeHtml(p.notes)}</div>` : ''}
                 </div>
                 ${actions}
             </div>`;
@@ -982,6 +986,34 @@
             try {
                 const result = await api.recheckPayment(paymentId);
                 showToast(result.status === 'completed' ? '✅ Payment confirmed' : `Still ${result.status}`);
+                refreshUsers();
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
+        }
+
+        // Move a payment to the member who really paid (e.g. it was paid while logged in as admin)
+        function startMovePayment(paymentId) {
+            const box = document.getElementById('pay-' + paymentId);
+            if (!box) return;
+            const members = cachedAdminUsers.filter(u => !u.isAdmin && u._id !== openUserId)
+                .sort((a, b) => (a.username || '').localeCompare(b.username || ''));
+            box.innerHTML = `<select id="move-${paymentId}" style="padding:4px;border-radius:6px;max-width:220px;">
+                    <option value="">Choose member…</option>
+                    ${members.map(m => `<option value="${m._id}">${escapeHtml(m.username)} · ${escapeHtml(m.phoneNumber || '')}</option>`).join('')}
+                </select>
+                <button class="action-btn action-btn-purple" onclick="confirmMovePayment('${paymentId}')">Move</button>
+                <button class="action-btn" onclick="showUserDetails(openUserId)">Cancel</button>`;
+        }
+
+        async function confirmMovePayment(paymentId) {
+            const select = document.getElementById('move-' + paymentId);
+            if (!select || !select.value) { showToast('⚠️ Choose a member first'); return; }
+            const name = select.options[select.selectedIndex].text;
+            if (!confirm('Move this payment to ' + name + '?\n\nIt will count for them and be removed from this account.')) return;
+            try {
+                const result = await api.reassignPayment(paymentId, select.value);
+                showToast('✅ ' + result.message);
                 refreshUsers();
             } catch (error) {
                 showToast('❌ ' + error.message);

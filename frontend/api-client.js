@@ -463,6 +463,13 @@ class EliteFPLAPI {
         return this.request(`/admin/payments/${paymentId}/recheck`, { method: 'POST' });
     }
 
+    async reassignPayment(paymentId, userId) {
+        return this.request(`/admin/payments/${paymentId}/reassign`, {
+            method: 'POST',
+            body: { userId }
+        });
+    }
+
     async approvePayment(paymentId, receipt) {
         return this.request(`/admin/payments/${paymentId}/approve`, {
             method: 'POST',
