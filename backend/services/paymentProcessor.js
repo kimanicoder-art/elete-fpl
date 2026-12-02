@@ -30,10 +30,11 @@ async function applyPaymentToUser(payment) {
     } else if (payment.type === 'vip') {
         user.vipActive = true;
         user.missedMonths = [];
-    } else if (payment.type === 'catchup') {
+    } else if (payment.type === 'catchup' || payment.type === 'manual') {
         (meta.items || []).forEach(item => {
             if (item.type === 'gameweek') markGameweekPaid(user, item.id);
             else if (item.type === 'monthly') markMonthPaid(user, item.id);
+            else if (item.type === 'vip') { user.vipActive = true; user.missedMonths = []; }
         });
     }
 
@@ -124,6 +125,14 @@ async function removePaymentFromUser(payment) {
     if (payment.type === 'gameweek') unmarkGw(meta.gameweek);
     else if (payment.type === 'monthly') unmarkMonth(meta.month);
     else if (payment.type === 'vip') user.vipActive = false;
+    else if (payment.type === 'manual') {
+        // Recorded by the admin: just take the months back (no debt is added here)
+        (meta.items || []).forEach(item => {
+            if (item.type === 'gameweek') unmarkGw(item.id);
+            else if (item.type === 'monthly') unmarkMonth(item.id);
+            else if (item.type === 'vip') user.vipActive = false;
+        });
+    }
     else if (payment.type === 'catchup') {
         (meta.items || []).forEach(item => {
             if (item.type === 'gameweek') {

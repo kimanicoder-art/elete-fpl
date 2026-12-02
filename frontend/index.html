@@ -336,6 +336,7 @@
     <!-- ==================== DASHBOARD ==================== -->
     <div id="dashboardScreen" style="display:none;">
         <div class="container">
+            <div id="memberNotifications"></div>
             <div id="adminAnnouncement" style="background:#e0f2fe; padding:10px 14px; border-radius:14px; margin-bottom:12px; border-left:4px solid #0284c7; font-size:0.75rem; display:none;"></div>
 
             <div class="header">
@@ -421,6 +422,7 @@
                         <div class="month-tracker" id="monthTracker"></div>
                     </div>
 
+                    <div id="seasonBalance" style="margin-top:8px; font-size:0.75rem; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:6px 10px; display:none;"></div>
                     <div class="mt-2"><i class="fas fa-info-circle"></i> <small>Full catch-up: missed months must be paid in full</small></div>
                     <div id="monthlyRestrictWarning" class="restriction-warning" style="display:none;">🚫 Restricted</div>
                     <div id="monthlySuspensionWarning" class="suspension-warning" style="display:none;">🚫 SUSPENDED</div>
@@ -716,6 +718,9 @@
           // Show the new deadlines straight away instead of waiting for the next tick
           updateCountdowns();
           updateMonthlyTimer();
+          // Redraw the month tracker and paid/unpaid labels for the server's current month
+          // (before, the page showed August as the current month for up to 30 seconds)
+          try { updateUI(); } catch (e) { console.log('UI refresh after settings failed:', e.message); }
         }
 
         // ============================================
@@ -1716,8 +1721,39 @@
         // ============================================
         // UI UPDATES
         // ============================================
+        // Season money: monthly Ksh 100 x 10 = 1,000, VIP 950 (worked out by the server)
+        function renderSeasonBalance() {
+            const box = document.getElementById('seasonBalance');
+            const s = user.season;
+            if (!box || !s) return;
+            box.innerHTML = s.type === 'vip'
+                ? '👑 <strong>VIP:</strong> season fully paid (Ksh 950)'
+                : `💰 <strong>Season:</strong> paid Ksh ${Number(s.paid).toLocaleString()} · balance <strong style="color:${s.balance > 0 ? '#dc2626' : '#16a34a'};">Ksh ${Number(s.balance).toLocaleString()}</strong> of ${Number(s.total).toLocaleString()}`;
+            box.style.display = 'block';
+        }
+
+        // Messages from the admin (e.g. a gameweek paid from a monthly subscription)
+        function renderNotifications() {
+            const box = document.getElementById('memberNotifications');
+            if (!box) return;
+            const list = user.notifications || [];
+            box.innerHTML = list.map(n => `<div style="background:#fef3c7; padding:10px 14px; border-radius:14px; margin-bottom:12px; border-left:4px solid #d97706; font-size:0.8rem; display:flex; gap:10px; align-items:flex-start;">
+                <span style="flex:1;">🔔 ${escapeHtml(n.message)}<br><small style="color:#92400e;">${escapeHtml(new Date(n.createdAt).toLocaleString())}</small></span>
+                <button onclick="dismissNotification('${escapeHtml(String(n._id))}')" style="border:none;background:#d97706;color:white;border-radius:8px;padding:4px 10px;cursor:pointer;">OK</button>
+            </div>`).join('');
+        }
+
+        async function dismissNotification(id) {
+            user.notifications = (user.notifications || []).filter(n => String(n._id) !== String(id));
+            renderNotifications();
+            try { await api.markNotificationRead(id); } catch (e) { console.log('Could not mark message read:', e.message); }
+        }
+
         function updateUI() {
-            document.getElementById('displayUsername').innerText = user.name || user.username || 'Member';
+            // Show the player's first name instead of "Member"
+            document.getElementById('displayUsername').innerText = user.firstName || (user.name && user.name !== 'Member' ? user.name.split(' ')[0] : '') || 'Member';
+            renderSeasonBalance();
+            renderNotifications();
             document.getElementById('gwNumber').innerText = adminSettings.gameweek.number || currentFplGameweek || 1;
 
             const badge = document.getElementById('userStatusBadge');

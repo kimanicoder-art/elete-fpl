@@ -1,7 +1,7 @@
 // Server-side debt rules. These used to run in the browser, which let members
 // edit their own debt. Now the server is the only place debt is added or removed.
 const Settings = require('../models/Settings');
-const { GW_ENTRY_FEE, MAX_GW_DEBT, MAX_MONTH_DEBT, monthlyFee } = require('../config/pricing');
+const { GW_ENTRY_FEE, VIP_FEE, MAX_GW_DEBT, MAX_MONTH_DEBT, SEASON_MONTHS, monthlyFee } = require('../config/pricing');
 
 async function getSettings() {
     return (await Settings.findOne()) || (await Settings.create({}));
@@ -105,7 +105,20 @@ async function settleAllUsers(settings, now = new Date()) {
     return changed;
 }
 
+// Season money for one member. Monthly: Ksh 100 x 10 months = 1,000. VIP: 950, fully paid.
+function seasonSummary(user, settings) {
+    const fee = monthlyFee(settings);
+    if (user.vipActive) {
+        return { type: 'vip', total: VIP_FEE, paid: VIP_FEE, balance: 0, months: SEASON_MONTHS.map(m => ({ month: m, paid: true, amount: 0 })) };
+    }
+    const months = SEASON_MONTHS.map(m => ({ month: m, paid: isMonthPaid(user, m), amount: isMonthPaid(user, m) ? fee : 0 }));
+    const paid = months.reduce((s, m) => s + m.amount, 0);
+    const total = SEASON_MONTHS.length * fee;
+    return { type: 'monthly', total, paid, balance: Math.max(0, total - paid), months };
+}
+
 module.exports = {
+    seasonSummary,
     getSettings,
     settleAllUsers,
     isGameweekPaid,

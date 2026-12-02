@@ -4,8 +4,9 @@ const mongoose = require('mongoose');
 const { auth, adminOnly } = require('../middleware/auth');
 const User = require('../models/User');
 const Payment = require('../models/Payment');
-const { getSettings, recomputeSuspension, settleAllUsers, applyDeadlines } = require('../services/debt');
-const { GW_ENTRY_FEE, monthlyFee } = require('../config/pricing');
+const { getSettings, recomputeSuspension, settleAllUsers, applyDeadlines, seasonSummary, isMonthPaid, isGameweekPaid, markGameweekPaid } = require('../services/debt');
+const { GW_ENTRY_FEE, VIP_FEE, SEASON_MONTHS, monthlyFee } = require('../config/pricing');
+const { sendNotificationEmail } = require('../services/email');
 const { completePayment, confirmPayment, applyPaymentToUser, removePaymentFromUser } = require('../services/paymentProcessor');
 const router = express.Router();
 
@@ -34,6 +35,8 @@ router.get('/dashboard', auth, adminOnly, async (req, res) => {
     const settings = await getSettings();
     const payments = await Payment.find({ status: 'completed', amount: { $gt: 0 } });
 
+    const manualSum = (itemType) => payments.filter(p => p.type === 'manual')
+      .reduce((s, p) => s + (p.metadata?.items || []).filter(i => i.type === itemType).reduce((a, i) => a + (i.amount || 0), 0), 0);
     const sumOf = (type) => payments.filter(p => p.type === type).reduce((s, p) => s + (p.amount || 0), 0);
     const totalRevenue = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
     const pendingCount = await Payment.countDocuments({ status: 'pending' });
@@ -45,8 +48,9 @@ router.get('/dashboard', auth, adminOnly, async (req, res) => {
         gwPaid: payments.filter(p => p.type === 'gameweek').length,
         monthPaid: payments.filter(p => p.type === 'monthly').length,
         gwRevenue: sumOf('gameweek'),
-        monthRevenue: sumOf('monthly'),
-        vipRevenue: sumOf('vip'),
+        // Payments recorded by the admin count as monthly or VIP money too
+        monthRevenue: sumOf('monthly') + manualSum('monthly'),
+        vipRevenue: sumOf('vip') + manualSum('vip'),
         catchupRevenue: sumOf('catchup'),
         totalRevenue,
         pendingCount,
@@ -130,6 +134,7 @@ function formatUser(u, settings, pending = { count: 0, amount: 0 }) {
     gwDebtAmount: debt.gwDebtAmount,
     monthDebtAmount: debt.monthDebtAmount,
     totalDebt: debt.totalDebt,
+    season: seasonSummary(u, settings),
     pendingPayments: pending.count,
     pendingAmount: pending.amount,
     fplData: u.fplData,
@@ -183,6 +188,7 @@ function formatPayment(p) {
     phone: p.phone,
     gameweek: p.metadata?.gameweek,
     month: p.metadata?.month,
+    fromMonth: p.metadata?.fromMonth,
     items: p.metadata?.items || [],
     receiptNumber: p.receiptNumber,
     externalReference: p.externalReference,
@@ -198,8 +204,8 @@ const POPULATE_USER = 'firstName lastName email phoneNumber fplTeamName fplTeamI
 async function listPayments(req, res) {
   try {
     const filter = {};
-    if (['pending', 'completed', 'failed'].includes(req.query.status)) filter.status = req.query.status;
-    if (['gameweek', 'monthly', 'vip', 'catchup', 'waiver'].includes(req.query.type)) filter.type = req.query.type;
+    if (['pending', 'completed', 'failed', 'cancelled'].includes(req.query.status)) filter.status = req.query.status;
+    if (['gameweek', 'monthly', 'vip', 'catchup', 'waiver', 'manual', 'transfer'].includes(req.query.type)) filter.type = req.query.type;
     if (req.query.userId && mongoose.isValidObjectId(req.query.userId)) filter.userId = req.query.userId;
     const limit = Math.min(parseInt(req.query.limit) || 200, 500);
 
@@ -318,6 +324,174 @@ router.post('/payments/:id/reassign', auth, adminOnly, validId, async (req, res)
     res.json({ success: true, message: `Payment moved to ${to.firstName} ${to.lastName}` });
   } catch (error) {
     console.error('Reassign payment error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// ============================================
+// PAYMENTS MADE OUTSIDE THE SITE (cash, direct M-Pesa, the old Excel)
+// ============================================
+
+// Tell a member something: saved on their account (shown on their page) and emailed.
+// The email is best-effort: if it fails, the message is still on their page.
+async function notifyMember(user, subject, message) {
+  user.notifications = [...(user.notifications || []), { message, createdAt: new Date(), read: false }].slice(-20);
+  await user.save();
+  sendNotificationEmail(user.email, user.firstName, subject, message)
+    .catch(e => console.error('Notification email failed:', e.message));
+}
+
+// Body: { months: ['august', ...], vip: true|false, note: 'From Excel' }
+router.post('/users/:id/record-payment', auth, adminOnly, validId, async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    if (user.isAdmin) return res.status(400).json({ success: false, message: 'Payments cannot be recorded on an admin account' });
+
+    const body = req.body || {};
+    const vip = body.vip === true;
+    const months = [...new Set((Array.isArray(body.months) ? body.months : []).filter(m => SEASON_MONTHS.includes(m)))]
+      .sort((a, b) => SEASON_MONTHS.indexOf(a) - SEASON_MONTHS.indexOf(b));
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 200) : '';
+
+    if (!vip && months.length === 0) return res.status(400).json({ success: false, message: 'Tick at least one month, or VIP' });
+    if (vip && months.length) return res.status(400).json({ success: false, message: 'Choose either VIP or months, not both' });
+    if (vip && user.vipActive) return res.status(400).json({ success: false, message: 'This member is already VIP' });
+    if (!vip && user.vipActive) return res.status(400).json({ success: false, message: 'This member is VIP: all months are already covered' });
+    const already = months.filter(m => isMonthPaid(user, m));
+    if (already.length) return res.status(400).json({ success: false, message: `Already paid: ${already.join(', ')}` });
+
+    const settings = await getSettings();
+    const fee = monthlyFee(settings);
+    const items = vip ? [{ type: 'vip', id: 'season', amount: VIP_FEE }] : months.map(m => ({ type: 'monthly', id: m, amount: fee }));
+    const amount = items.reduce((s, i) => s + i.amount, 0);
+
+    const payment = await Payment.create({
+      userId: user._id,
+      type: 'manual',
+      amount,
+      status: 'completed',
+      gateway: 'manual',
+      externalReference: `MANUAL-${crypto.randomBytes(8).toString('hex')}`,
+      receiptNumber: 'Recorded by admin',
+      metadata: { items },
+      approvedBy: req.user.email,
+      paidAt: new Date(),
+      notes: note || 'Recorded by admin'
+    });
+    await applyPaymentToUser(payment);
+
+    res.json({ success: true, message: `Recorded Ksh ${amount} for ${user.firstName}`, paymentId: payment._id });
+  } catch (error) {
+    console.error('Record payment error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// Undo a payment the admin recorded by mistake
+router.post('/payments/:id/cancel', auth, adminOnly, validId, async (req, res) => {
+  try {
+    const payment = await Payment.findOneAndUpdate(
+      { _id: req.params.id, type: 'manual', status: 'completed' },
+      { status: 'cancelled', notes: `Cancelled by ${req.user.email} on ${new Date().toISOString().slice(0, 10)}` },
+      { new: false }
+    );
+    if (!payment) return res.status(400).json({ success: false, message: 'Only payments recorded by the admin can be cancelled' });
+    await removePaymentFromUser(payment);
+    res.json({ success: true, message: 'Recorded payment cancelled' });
+  } catch (error) {
+    console.error('Cancel payment error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// Months a member paid in advance (after the current month), furthest first
+function prepaidMonths(user, settings) {
+  const current = SEASON_MONTHS.indexOf(settings.currentMonth);
+  return SEASON_MONTHS.filter((m, i) => i > current && isMonthPaid(user, m)).reverse();
+}
+
+// Pay a missed gameweek with Ksh 100 taken from a month the member paid in advance.
+// That month becomes unpaid again, and the member is told.
+// Body: { gameweek: 13 }
+router.post('/users/:id/gw-from-monthly', auth, adminOnly, validId, async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    const gw = Number(req.body && req.body.gameweek);
+    if (!(user.missedGameweeks || []).includes(gw)) {
+      return res.status(400).json({ success: false, message: `This member does not owe GW ${gw}` });
+    }
+    if (user.vipActive) {
+      return res.status(400).json({ success: false, message: 'VIP members cannot use this. Their 950 covers the whole season.' });
+    }
+    const settings = await getSettings();
+    const fromMonth = prepaidMonths(user, settings)[0];
+    if (!fromMonth) {
+      return res.status(400).json({ success: false, message: 'This member has no months paid in advance' });
+    }
+    if (monthlyFee(settings) < GW_ENTRY_FEE) {
+      return res.status(400).json({ success: false, message: 'The monthly fee is less than the gameweek fee' });
+    }
+
+    user.monthlyPaidMonths.delete(fromMonth);
+    markGameweekPaid(user, gw);
+    recomputeSuspension(user);
+    await user.save();
+
+    const monthName = fromMonth.charAt(0).toUpperCase() + fromMonth.slice(1);
+    await Payment.create({
+      userId: user._id,
+      type: 'transfer',
+      amount: 0,
+      status: 'completed',
+      gateway: 'admin',
+      externalReference: `TRANSFER-${crypto.randomBytes(8).toString('hex')}`,
+      metadata: { gameweek: gw, fromMonth, items: [{ type: 'gameweek', id: gw, amount: GW_ENTRY_FEE }] },
+      approvedBy: req.user.email,
+      paidAt: new Date(),
+      notes: `GW ${gw} paid from ${monthName} subscription`
+    });
+
+    const message = `Your Gameweek ${gw} entry (Ksh ${GW_ENTRY_FEE}) was paid from your ${monthName} subscription. ${monthName} is now unpaid: please pay it before its deadline.`;
+    await notifyMember(user, `Elite FPL: GW ${gw} paid from your ${monthName} subscription`, message);
+
+    res.json({ success: true, message: `GW ${gw} paid from ${monthName}. ${user.firstName} has been notified.`, fromMonth });
+  } catch (error) {
+    console.error('GW from monthly error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// The Excel sheet, built from the database: every member x every month
+router.get('/contributions', auth, adminOnly, async (req, res) => {
+  try {
+    const settings = await getSettings();
+    const users = await User.find({ isAdmin: { $ne: true } }).select('firstName lastName fplTeamName phoneNumber vipActive monthlyPaidMonths');
+    const rows = users.map(u => {
+      const s = seasonSummary(u, settings);
+      return {
+        _id: u._id,
+        name: `${u.firstName} ${u.lastName}`,
+        fplTeamName: u.fplTeamName,
+        phoneNumber: u.phoneNumber,
+        vip: !!u.vipActive,
+        months: Object.fromEntries(s.months.map(m => [m.month, m.amount])),
+        paid: s.paid,
+        balance: s.balance
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    const monthTotals = Object.fromEntries(SEASON_MONTHS.map(m => [m, rows.reduce((s, r) => s + (r.months[m] || 0), 0)]));
+    res.json({
+      success: true,
+      months: SEASON_MONTHS,
+      rows,
+      monthTotals,
+      vipTotal: rows.filter(r => r.vip).length * VIP_FEE,
+      grandTotal: rows.reduce((s, r) => s + r.paid, 0)
+    });
+  } catch (error) {
+    console.error('Contributions error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });

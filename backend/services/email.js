@@ -101,7 +101,21 @@ async function sendOTPEmail(email, firstName, otp) {
     return sendBrevoEmail(email, '🔐 Your Elite FPL Login Code', html);
 }
 
+// A short message to a member (e.g. "GW 13 was paid from your February subscription")
+async function sendNotificationEmail(email, firstName, subject, message) {
+    const html = `<!DOCTYPE html>
+<html><body style="font-family:Arial,sans-serif;background:#f4f7fc;padding:20px;">
+<div style="max-width:500px;margin:0 auto;background:white;border-radius:12px;padding:40px;">
+<h1 style="color:#1e6f5c;text-align:center;">🏆 Elite FPL</h1>
+<p>Hi ${escapeHtml(firstName)},</p>
+<p>${escapeHtml(message)}</p>
+<a href="${process.env.APP_URL}/login" style="display:inline-block;background:#1e6f5c;color:white;padding:12px 30px;border-radius:40px;text-decoration:none;">Open Elite FPL</a>
+</div></body></html>`;
+    return sendBrevoEmail(email, subject, html);
+}
+
 module.exports = {
+    sendNotificationEmail,
     sendWelcomeEmail,
     sendVerificationEmail,
     sendPasswordResetEmail,

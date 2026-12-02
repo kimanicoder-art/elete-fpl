@@ -463,6 +463,26 @@ class EliteFPLAPI {
         return this.request(`/admin/payments/${paymentId}/recheck`, { method: 'POST' });
     }
 
+    async recordPayment(userId, data) {
+        return this.request(`/admin/users/${userId}/record-payment`, { method: 'POST', body: data });
+    }
+
+    async cancelRecordedPayment(paymentId) {
+        return this.request(`/admin/payments/${paymentId}/cancel`, { method: 'POST', body: {} });
+    }
+
+    async payGwFromMonthly(userId, gameweek) {
+        return this.request(`/admin/users/${userId}/gw-from-monthly`, { method: 'POST', body: { gameweek } });
+    }
+
+    async getContributions() {
+        return this.request('/admin/contributions');
+    }
+
+    async markNotificationRead(id) {
+        return this.request('/users/notifications/read', { method: 'POST', body: { id } });
+    }
+
     async reassignPayment(paymentId, userId) {
         return this.request(`/admin/payments/${paymentId}/reassign`, {
             method: 'POST',

@@ -29,4 +29,18 @@ router.get('/debt-status', auth, async (req, res) => {
   }
 });
 
+// The member closes a message on their page
+router.post('/notifications/read', auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    const id = req.body && req.body.id;
+    (user.notifications || []).forEach(n => { if (!id || String(n._id) === String(id)) n.read = true; });
+    await user.save();
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Notification read error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
 module.exports = router;

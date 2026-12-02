@@ -6,7 +6,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Settings = require('../models/Settings');
 const { normalizePhone } = require('../services/payhero');
-const { getSettings, applyDeadlines } = require('../services/debt');
+const { getSettings, applyDeadlines, seasonSummary } = require('../services/debt');
 const { nextDailyLogout, sessionExp } = require('../services/session');
 const { confirmRecentPending } = require('../services/paymentProcessor');
 const { sendVerificationEmail, sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail } = require('../services/email');
@@ -387,7 +387,10 @@ router.get('/me', async (req, res) => {
                 gameweekPaid,
                 monthlyPaidMonths,
                 missedGameweeks: user.missedGameweeks || [],
-                missedMonths: user.missedMonths || []
+                missedMonths: user.missedMonths || [],
+                season: seasonSummary(user, settings),
+                notifications: (user.notifications || []).filter(n => !n.read)
+                    .map(n => ({ _id: n._id, message: n.message, createdAt: n.createdAt }))
             }
         });
     } catch (error) {

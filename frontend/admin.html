@@ -270,6 +270,16 @@
                 </div>
 
                 <div class="admin-card">
+                    <h2><i class="fas fa-table"></i> Monthly Contributions</h2>
+                    <p class="cell-sub" style="margin:-10px 0 12px;">Who paid which month (Ksh 100 a month, 1,000 a season; VIP 950). Updates by itself when anyone pays or you record a payment.</p>
+                    <div class="input-group">
+                        <button class="btn-info" onclick="renderContributions()" style="flex:0 0 auto;"><i class="fas fa-sync"></i> Refresh</button>
+                        <button class="btn-success" onclick="downloadContributions()" style="flex:0 0 auto;"><i class="fas fa-download"></i> Download (Excel)</button>
+                    </div>
+                    <div class="user-table" id="contributionsTable"><p class="ud-empty">Loading…</p></div>
+                </div>
+
+                <div class="admin-card">
                     <h2><i class="fas fa-calendar-week"></i> Gameweek Management</h2>
                     <div class="gameweek-selector" id="gameweekSelector"></div>
                     <div class="control-group">
@@ -668,6 +678,7 @@
         // ============================================
         const MONTH_NAMES = { august: 'Aug', september: 'Sep', october: 'Oct', november: 'Nov', december: 'Dec', january: 'Jan', february: 'Feb', march: 'Mar', april: 'Apr', may: 'May' };
         const monthLabel = (m) => MONTH_NAMES[m] || m;
+        const SEASON_MONTH_KEYS = Object.keys(MONTH_NAMES);
         const ksh = (n) => 'Ksh ' + Number(n || 0).toLocaleString();
         let openUserId = null;
 
@@ -869,24 +880,29 @@
             if (p.type === 'vip') return 'VIP Season Pass';
             if (p.type === 'catchup') return `Catch-up: ${itemText(p.items)}`;
             if (p.type === 'waiver') return `Debt cleared by admin: ${itemText(p.items)}`;
+            if (p.type === 'manual') return `Recorded by admin: ${(p.items || []).map(i => i.type === 'vip' ? 'VIP Season Pass' : i.type === 'gameweek' ? `GW ${i.id}` : monthLabel(i.id)).join(', ')}`;
+            if (p.type === 'transfer') return `GW ${p.gameweek} paid from ${monthLabel(p.fromMonth)} subscription`;
             return p.type;
         }
 
         function paymentRow(p, withActions) {
             const statusClass = p.status === 'completed' ? 'status-active' : (p.status === 'pending' ? 'status-restricted' : 'status-suspended');
+            const canCancel = p.status === 'completed' && p.type === 'manual';
             const when = new Date(p.paidAt || p.createdAt).toLocaleString();
             const extra = [p.phone && `M-Pesa ${p.phone}`, p.receiptNumber && p.receiptNumber !== 'N/A' && `Receipt ${p.receiptNumber}`, p.approvedBy && `by ${p.approvedBy}`].filter(Boolean).join(' · ');
             const actions = withActions
                 ? `<div style="white-space:nowrap;"><button class="action-btn" onclick="recheckPayment('${p._id}')">Recheck</button><button class="action-btn action-btn-purple" onclick="approvePayment('${p._id}')">Approve</button></div>`
                 : `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;" id="pay-${p._id}">
                     <span class="status-badge ${statusClass}" title="${escapeHtml(p.notes || '')}">${escapeHtml(p.status)}</span>
-                    ${p.status === 'completed' && p.type !== 'waiver' ? `<button class="action-btn" title="Give this payment to another member" onclick="startMovePayment('${p._id}')">Move</button>` : ''}
+                    ${p.status === 'completed' && !['waiver', 'transfer'].includes(p.type) ? `<button class="action-btn" title="Give this payment to another member" onclick="startMovePayment('${p._id}')">Move</button>` : ''}
+                    ${canCancel ? `<button class="action-btn action-btn-danger" title="Undo this recorded payment" onclick="cancelRecordedPayment('${p._id}')">Cancel</button>` : ''}
                 </div>`;
             return `<div class="ud-item">
                 <div>
                     <div><strong>${escapeHtml(describePayment(p))}</strong> · ${p.type === 'waiver' ? 'Ksh 0' : ksh(p.amount)}</div>
                     <div class="meta">${escapeHtml(when)}${extra ? ' · ' + escapeHtml(extra) : ''}</div>
-                    ${p.notes && /^(Moved from|DUPLICATE)/.test(p.notes) ? `<div class="meta" style="color:#b45309;">${escapeHtml(p.notes)}</div>` : ''}
+                    ${p.type === 'manual' && p.notes && p.notes !== 'Recorded by admin' ? `<div class="meta">Note: ${escapeHtml(p.notes)}</div>` : ''}
+                    ${p.notes && /^(Moved from|DUPLICATE|Cancelled by)/.test(p.notes) ? `<div class="meta" style="color:#b45309;">${escapeHtml(p.notes)}</div>` : ''}
                 </div>
                 ${actions}
             </div>`;
@@ -919,11 +935,17 @@
             const paidTotal = history.filter(p => p.status === 'completed').reduce((s, p) => s + (p.amount || 0), 0);
             const waived = [...(u.waivedGameweeks || []).map(g => `GW ${g}`), ...(u.waivedMonths || []).map(monthLabel)];
 
+            // Months paid in advance (after the current month) can pay for a missed gameweek
+            const curIdx = SEASON_MONTH_KEYS.indexOf(currentSettings?.currentMonth);
+            const prepaid = u.vipActive ? [] : SEASON_MONTH_KEYS.filter((m, i) => i > curIdx && (u.monthlyPaidMonths || {})[m]);
             const debtItems = (u.debtItems || []).map(i => {
                 const label = i.type === 'gameweek' ? `Gameweek ${i.id}` : `Monthly fee: ${monthLabel(i.id)}`;
+                const fromMonthBtn = i.type === 'gameweek' && prepaid.length
+                    ? `<button class="action-btn action-btn-purple" title="Take Ksh 100 from ${monthLabel(prepaid[prepaid.length - 1])} (paid in advance) and notify the player" onclick="payGwFromMonthly('${u._id}', ${Number(i.id)}, '${prepaid[prepaid.length - 1]}')">Pay from ${monthLabel(prepaid[prepaid.length - 1])}</button>`
+                    : '';
                 return `<div class="ud-item">
                     <span>${escapeHtml(label)}</span>
-                    <span style="display:flex;align-items:center;gap:8px;"><strong class="debt-amount">${ksh(i.amount)}</strong>
+                    <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;"><strong class="debt-amount">${ksh(i.amount)}</strong>${fromMonthBtn}
                     <button class="action-btn action-btn-danger" title="Clear this item" onclick="clearDebtItem('${u._id}', '${i.type}', '${escapeHtml(String(i.id))}')"><i class="fas fa-trash"></i> Clear</button></span>
                 </div>`;
             }).join('');
@@ -951,6 +973,8 @@
                 <div><p class="k">Email verified</p><p class="v">${u.isEmailVerified ? 'Yes' : 'No'}</p></div>
                 <div><p class="k">Total paid</p><p class="v" style="color:#1e6f5c;">${ksh(paidTotal)}</p><p class="cell-sub">${Object.keys(u.gameweekPaid || {}).length} GW${Object.keys(u.gameweekPaid || {}).length === 1 ? '' : 's'} · ${Object.keys(u.monthlyPaidMonths || {}).length} month${Object.keys(u.monthlyPaidMonths || {}).length === 1 ? '' : 's'}${u.vipActive ? ' · VIP' : ''}</p></div>
                 <div><p class="k">Owes</p><p class="v ${u.totalDebt > 0 ? 'debt-amount' : 'debt-none'}">${u.totalDebt > 0 ? ksh(u.totalDebt) : 'Nothing'}</p><p class="cell-sub">${escapeHtml(debtBreakdown(u) || 'No missed gameweeks or months')}</p></div>
+                <div style="grid-column:1/-1;"><p class="k">Season (${u.season?.type === 'vip' ? 'VIP, Ksh 950' : 'monthly, Ksh 1,000'})</p><p class="v">Paid ${ksh(u.season?.paid)} · <span class="${u.season?.balance > 0 ? 'debt-amount' : 'debt-none'}">Balance ${ksh(u.season?.balance)}</span></p>
+                    <p class="cell-sub">${u.vipActive ? 'All months covered by VIP' : SEASON_MONTH_KEYS.map(m => `${monthLabel(m)} ${(u.monthlyPaidMonths || {})[m] ? '✅' : '·'}`).join('  ')}</p></div>
             </div>
 
             <div class="ud-section" style="${u.totalDebt > 0 ? 'background:#fef2f2;' : ''}">
@@ -967,6 +991,22 @@
                     ? `<p class="cell-sub" style="margin:-4px 0 6px;">Recheck asks PayHero again. Approve only after you see the money in your M-Pesa statement.</p>` + pending.map(p => paymentRow(p, true)).join('')
                     : '<p class="ud-empty">No pending payments.</p>'}
             </div>
+
+            ${u.isAdmin ? '' : `<div class="ud-section" id="recordPaymentSection">
+                <h4><span>✍️ Record payment</span></h4>
+                <p class="cell-sub" style="margin:-4px 0 8px;">For money paid outside the site (cash, direct M-Pesa, the old Excel). Tick what this player paid and save.</p>
+                ${u.vipActive ? '<p class="ud-empty">This player is VIP: every month is already covered.</p>' : `
+                <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px;">
+                    ${SEASON_MONTH_KEYS.map(m => (u.monthlyPaidMonths || {})[m]
+                        ? `<label style="color:#94a3b8;"><input type="checkbox" disabled checked> ${monthLabel(m)} (paid)</label>`
+                        : `<label><input type="checkbox" class="rec-month" value="${m}" onchange="document.getElementById('recVip').checked=false"> ${monthLabel(m)}</label>`).join('')}
+                </div>
+                <label style="display:block;margin-bottom:8px;"><input type="checkbox" id="recVip" onchange="if(this.checked) document.querySelectorAll('.rec-month').forEach(c => c.checked = false)"> <strong>VIP</strong>: paid the full season (Ksh 950)</label>
+                <div class="input-group">
+                    <input type="text" id="recNote" placeholder="Note (optional), e.g. From Excel" maxlength="200">
+                    <button class="btn-success" style="flex:0 0 auto;" onclick="recordPayment('${u._id}')">Save</button>
+                </div>`}
+            </div>`}
 
             <div class="ud-section">
                 <h4><span>🧾 Payment history</span></h4>
@@ -1018,6 +1058,88 @@
             } catch (error) {
                 showToast('❌ ' + error.message);
             }
+        }
+
+        // ---------- Payments made outside the site ----------
+        async function recordPayment(userId) {
+            const months = [...document.querySelectorAll('.rec-month:checked')].map(c => c.value);
+            const vip = document.getElementById('recVip')?.checked === true;
+            const note = (document.getElementById('recNote')?.value || '').trim();
+            if (!vip && !months.length) { showToast('⚠️ Tick the months they paid, or VIP'); return; }
+            const what = vip ? 'VIP (Ksh 950)' : months.map(monthLabel).join(', ') + ` (Ksh ${months.length * 100})`;
+            if (!confirm('Record this payment?\n\n' + what)) return;
+            try {
+                const result = await api.recordPayment(userId, { months, vip, note });
+                showToast('✅ ' + result.message);
+                refreshUsers();
+                renderContributions();
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
+        }
+
+        async function cancelRecordedPayment(paymentId) {
+            if (!confirm('Cancel this recorded payment? The months it covered become unpaid again.')) return;
+            try {
+                const result = await api.cancelRecordedPayment(paymentId);
+                showToast('✅ ' + result.message);
+                refreshUsers();
+                renderContributions();
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
+        }
+
+        async function payGwFromMonthly(userId, gw, month) {
+            if (!confirm(`Pay GW ${gw} with Ksh 100 from ${monthLabel(month)}?\n\n${monthLabel(month)} becomes unpaid, and the player gets a message on their page and an email.`)) return;
+            try {
+                const result = await api.payGwFromMonthly(userId, gw);
+                showToast('✅ ' + result.message);
+                refreshUsers();
+                renderContributions();
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
+        }
+
+        // ---------- Monthly contributions (the Excel, from the database) ----------
+        let lastContributions = null;
+        async function renderContributions() {
+            const box = document.getElementById('contributionsTable');
+            try {
+                const data = await api.getContributions();
+                lastContributions = data;
+                const head = `<tr><th>#</th><th>Name</th>${data.months.map(m => `<th>${monthLabel(m)}</th>`).join('')}<th>Total paid</th><th>Balance</th></tr>`;
+                const body = data.rows.map((r, i) => `<tr>
+                    <td>${i + 1}</td>
+                    <td style="cursor:pointer;" onclick="showUserDetails('${r._id}')"><strong>${escapeHtml(r.name)}</strong>${r.vip ? ' <span class="status-badge status-vip" style="font-size:0.6rem;padding:2px 8px;">VIP</span>' : ''}<div class="cell-sub">${escapeHtml(r.fplTeamName || '')}</div></td>
+                    ${data.months.map(m => `<td>${r.vip ? '<span class="cell-sub">VIP</span>' : (r.months[m] ? r.months[m] : '')}</td>`).join('')}
+                    <td><strong>${r.paid.toLocaleString()}</strong></td>
+                    <td class="${r.balance > 0 ? 'debt-amount' : 'debt-none'}">${r.balance.toLocaleString()}</td>
+                </tr>`).join('');
+                const foot = `<tr style="font-weight:700;background:#f8fafc;"><td></td><td>MONTH TOTAL</td>${data.months.map(m => `<td>${(data.monthTotals[m] || 0).toLocaleString()}</td>`).join('')}<td>${data.grandTotal.toLocaleString()}</td><td></td></tr>`
+                    + (data.vipTotal ? `<tr><td></td><td colspan="${data.months.length + 3}" class="cell-sub">VIP payments (Ksh ${data.vipTotal.toLocaleString()}) are in Total paid, not in the month columns.</td></tr>` : '');
+                box.innerHTML = data.rows.length ? `<table><thead>${head}</thead><tbody>${body}${foot}</tbody></table>` : '<p class="ud-empty">No players yet.</p>';
+            } catch (error) {
+                box.innerHTML = `<p class="ud-empty" style="color:#dc2626;">Couldn't load contributions: ${escapeHtml(error.message)}</p>`;
+            }
+        }
+
+        // Saves the table as a CSV file, which opens in Excel
+        async function downloadContributions() {
+            const data = lastContributions || await api.getContributions().catch(() => null);
+            if (!data) { showToast('❌ Could not load the table'); return; }
+            const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const lines = [
+                ['#', 'Name', 'FPL Team', 'Phone', ...data.months.map(m => monthLabel(m).toUpperCase()), 'TOTAL PAID', 'BALANCE'],
+                ...data.rows.map((r, i) => [i + 1, r.name, r.fplTeamName, r.phoneNumber, ...data.months.map(m => r.vip ? 'VIP' : (r.months[m] || '')), r.paid, r.balance]),
+                ['', 'MONTH TOTAL', '', '', ...data.months.map(m => data.monthTotals[m] || 0), data.grandTotal, '']
+            ];
+            const csv = '\ufeff' + lines.map(l => l.map(cell).join(',')).join('\r\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+            a.download = `elite-fpl-contributions-${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a); a.click(); a.remove();
         }
 
         async function approvePayment(paymentId) {
@@ -1162,6 +1284,7 @@
                     await loadAdminSettings();
                     renderUserTable();
                     renderGameweekSelector();
+                    renderContributions();
                     updateStats();
                     renderChallenges();
                     showToast('✅ Welcome Admin!');
@@ -1193,6 +1316,7 @@
             loadAdminSettings().then(() => {
                 renderUserTable();
                 renderGameweekSelector();
+                renderContributions();
                 updateStats();
                 renderChallenges();
             });

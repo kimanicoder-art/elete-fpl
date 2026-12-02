@@ -53,6 +53,16 @@ const userSchema = new mongoose.Schema({
     suspended: { type: Boolean, default: false },
     vipActive: { type: Boolean, default: false },
 
+    // Messages for the member (shown on their page until they close them)
+    notifications: {
+        type: [{
+            message: { type: String },
+            createdAt: { type: Date, default: Date.now },
+            read: { type: Boolean, default: false }
+        }],
+        default: []
+    },
+
     // Admin override (so manual unsuspends survive logout)
     _manualOverride: { type: Boolean, default: false },
 
