@@ -51,12 +51,23 @@ function applyDeadlines(user, settings, now = new Date()) {
 
     const month = settings.currentMonth;
     const monthDeadline = settings.monthlyDeadline ? new Date(settings.monthlyDeadline) : null;
-    if (month && monthDeadline && now > monthDeadline && !user.vipActive && joined < monthDeadline) {
+    const owesMonth = (m) => {
         const missed = user.missedMonths || [];
         const waived = user.waivedMonths || [];
-        if (!isMonthPaid(user, month) && !missed.includes(month) && !waived.includes(month)) {
-            user.missedMonths = [...missed, month];
+        if (!isMonthPaid(user, m) && !missed.includes(m) && !waived.includes(m)) {
+            user.missedMonths = [...missed, m];
             changed = true;
+        }
+    };
+    if (!user.vipActive) {
+        // Every month of the season before the current one that is not paid is debt
+        // (e.g. in December: August to November). Months the admin cleared are skipped.
+        const currentIdx = SEASON_MONTHS.indexOf(month);
+        SEASON_MONTHS.slice(0, Math.max(0, currentIdx)).forEach(owesMonth);
+        // The current month becomes debt once its payment deadline passes
+        if (month && monthDeadline && now > monthDeadline && joined < monthDeadline) owesMonth(month);
+        if (changed) {
+            user.missedMonths = [...user.missedMonths].sort((a, b) => SEASON_MONTHS.indexOf(a) - SEASON_MONTHS.indexOf(b));
         }
     }
 
