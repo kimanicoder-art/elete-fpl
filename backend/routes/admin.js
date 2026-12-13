@@ -496,6 +496,43 @@ router.get('/contributions', auth, adminOnly, async (req, res) => {
   }
 });
 
+// Manager of the Month: the month it starts counting from
+router.get('/motm/config', auth, adminOnly, async (req, res) => {
+  try {
+    const { getStartMonth } = require('../services/motm');
+    res.json({ success: true, startMonth: await getStartMonth() });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+router.put('/motm/config', auth, adminOnly, async (req, res) => {
+  try {
+    const month = req.body && req.body.startMonth;
+    if (!/^\d{4}-\d{2}$/.test(String(month || ''))) {
+      return res.status(400).json({ success: false, message: 'Pick a month, e.g. 2026-12' });
+    }
+    const { setStartMonth } = require('../services/motm');
+    res.json({ success: true, startMonth: await setStartMonth(month) });
+  } catch (error) {
+    console.error('MotM config error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// Manager of the Month: save every finished gameweek (from the start month) that isn't saved yet.
+// The same as running backend/scripts/backfill-motm.js, from the admin page.
+router.post('/motm/snapshot', auth, adminOnly, async (req, res) => {
+  try {
+    const { snapshotGameweeks, getStartMonth } = require('../services/motm');
+    const result = await snapshotGameweeks({ gameweeks: 'missing' });
+    res.json({ success: true, startMonth: await getStartMonth(), saved: result.saved, message: result.reason || (result.saved.length ? `Saved GW ${result.saved.join(', ')}` : 'Nothing new to save') });
+  } catch (error) {
+    console.error('MotM snapshot error:', error.message);
+    res.status(502).json({ success: false, message: 'Could not reach FPL. Try again in a few minutes.' });
+  }
+});
+
 // ============================================
 // UPDATE SETTINGS (admin only)
 // ============================================

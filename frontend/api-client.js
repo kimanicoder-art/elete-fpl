@@ -332,6 +332,21 @@ class EliteFPLAPI {
         return this.request('/leaderboard/motm' + (month ? `?month=${encodeURIComponent(month)}` : ''));
     }
 
+<<<<<<< ours
+=======
+    async getMotMConfig() {
+        return this.request('/admin/motm/config');
+    }
+
+    async setMotMStartMonth(startMonth) {
+        return this.request('/admin/motm/config', { method: 'PUT', body: { startMonth } });
+    }
+
+    async saveMotMGameweeks() {
+        return this.request('/admin/motm/snapshot', { method: 'POST', body: {} });
+    }
+
+>>>>>>> theirs
     async getMotMSeason() {
         return this.request('/leaderboard/motm/season');
     }

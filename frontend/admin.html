@@ -280,6 +280,21 @@
                 </div>
 
                 <div class="admin-card">
+                    <h2><i class="fas fa-crown"></i> Manager of the Month</h2>
+                    <div class="control-group">
+                        <label>Count gameweeks from this month (earlier months are ignored):</label>
+                        <div class="input-group">
+                            <input type="month" id="motmStartMonth" style="flex:0 1 220px;">
+                            <button class="btn-success" onclick="saveMotmStart()" style="flex:0 0 auto;">Save start month</button>
+                        </div>
+                        <div class="input-group" style="margin-top:8px;">
+                            <button class="btn-info" onclick="saveMotmGameweeks()" style="flex:0 0 auto;"><i class="fas fa-download"></i> Save finished gameweeks now</button>
+                        </div>
+                        <p class="cell-sub" id="motmAdminStatus" style="margin-top:6px;">Finished gameweeks are also saved automatically by FPL sync and when players open the Manager of the Month card.</p>
+                    </div>
+                </div>
+
+                <div class="admin-card">
                     <h2><i class="fas fa-calendar-week"></i> Gameweek Management</h2>
                     <div class="gameweek-selector" id="gameweekSelector"></div>
                     <div class="control-group">
@@ -397,6 +412,7 @@
             }
 
             document.getElementById('globalAnnouncement').value = currentSettings.announcement || '';
+
             document.getElementById('postponedMessage').value = currentSettings.postponedMatches || '';
 
             if (currentSettings.currentMonth) {
@@ -1142,6 +1158,36 @@
             document.body.appendChild(a); a.click(); a.remove();
         }
 
+        // ---------- Manager of the Month ----------
+        async function saveMotmStart() {
+            const value = document.getElementById('motmStartMonth').value;
+            if (!/^\d{4}-\d{2}$/.test(value)) { showToast('⚠️ Pick a month'); return; }
+            try {
+                await api.setMotMStartMonth(value);
+                showToast('👑 Manager of the Month now counts from ' + value);
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
+        }
+
+        async function loadMotmConfig() {
+            try {
+                const result = await api.getMotMConfig();
+                document.getElementById('motmStartMonth').value = result.startMonth;
+            } catch (e) { /* keep empty */ }
+        }
+
+        async function saveMotmGameweeks() {
+            const status = document.getElementById('motmAdminStatus');
+            status.textContent = 'Fetching points from FPL…';
+            try {
+                const result = await api.saveMotMGameweeks();
+                status.textContent = `✅ ${result.message} (counting from ${result.startMonth}).`;
+            } catch (error) {
+                status.textContent = '❌ ' + error.message;
+            }
+        }
+
         async function approvePayment(paymentId) {
             const receipt = prompt('Only approve if the money is in your M-Pesa account.\nEnter the M-Pesa receipt code (optional):', '');
             if (receipt === null) return;
@@ -1285,6 +1331,7 @@
                     renderUserTable();
                     renderGameweekSelector();
                     renderContributions();
+                    loadMotmConfig();
                     updateStats();
                     renderChallenges();
                     showToast('✅ Welcome Admin!');
@@ -1317,6 +1364,7 @@
                 renderUserTable();
                 renderGameweekSelector();
                 renderContributions();
+                loadMotmConfig();
                 updateStats();
                 renderChallenges();
             });
