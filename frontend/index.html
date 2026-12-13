@@ -816,224 +816,158 @@
         // ============================================
         // MANAGER OF THE MONTH
         // ============================================
+        // Winners come from the server (GameweekResult snapshots of real weekly FPL points).
+        // motmWinners is keyed by month name ('december') so the Month Tracker can show a crown.
+        let motmSeason = [];
+        const MONTH_KEY_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+        const monthKeyToName = (key) => MONTH_KEY_NAMES[Number(String(key).slice(5, 7)) - 1] || key;
+        const monthKeyLabel = (key) => {
+            const name = monthKeyToName(key);
+            return name.charAt(0).toUpperCase() + name.slice(1) + ' ' + String(key).slice(0, 4);
+        };
+
         function loadMotmData() {
-            const saved = localStorage.getItem('motmWinners');
-            if (saved) {
-                try { motmWinners = JSON.parse(saved); }
-                catch(e) { motmWinners = {}; }
-            } else {
-                motmWinners = {};
-            }
+            motmWinners = {};
+            localStorage.removeItem('motmWinners');   // old browser-only winners (not real)
         }
 
-        function saveMotmData() {
-            localStorage.setItem('motmWinners', JSON.stringify(motmWinners));
+        function motmPrizeText(data) {
+            const n = (data.winners || []).length || 1;
+            return data.tie ? `💰 Ksh ${Math.floor(CONFIG.MOTM_PRIZE / n)} each (Total Ksh ${CONFIG.MOTM_PRIZE})` : `💰 Ksh ${CONFIG.MOTM_PRIZE} Prize`;
         }
 
-        function calculateMotmWinner(monthKey) {
-            const eligibleUsers = allUsers.filter(u => u.monthlyPaidMonths && u.monthlyPaidMonths[monthKey]);
-            
-            if (eligibleUsers.length === 0) {
-                return { winner: null, tie: false, prize: CONFIG.MOTM_PRIZE };
+        // The card: the current month's winner (or leader so far)
+        async function updateMotmDisplay() {
+            loadMotmSeason();
+            let data = null;
+            try {
+                data = await api.getMotM();
+            } catch (e) {
+                console.log('MotM unavailable:', e.message);
             }
-
-            let bestScore = -1;
-            let winners = [];
-
-            if (fullSeasonLeaderboard.length > 0) {
-                eligibleUsers.forEach(u => {
-                    const fplData = fullSeasonLeaderboard.find(f => f.entry === u.fplTeamId);
-                    if (fplData && fplData.total > bestScore) {
-                        bestScore = fplData.total;
-                        winners = [u];
-                    } else if (fplData && fplData.total === bestScore) {
-                        winners.push(u);
-                    }
-                });
-            } else {
-                const mockUsers = [
-                    { name: "Nyash United", points: 1850 },
-                    { name: "Maestro XI", points: 1822 },
-                    { name: "Kimani FC", points: 1776 },
-                    { name: "Samba Kings", points: 1743 }
-                ];
-                
-                eligibleUsers.forEach((u, i) => {
-                    const mock = mockUsers[i % mockUsers.length];
-                    if (mock && mock.points > bestScore) {
-                        bestScore = mock.points;
-                        winners = [u];
-                    } else if (mock && mock.points === bestScore) {
-                        winners.push(u);
-                    }
-                });
-                
-                if (winners.length === 0 && eligibleUsers.length > 0) {
-                    winners = [eligibleUsers[0]];
-                }
-            }
-
-            if (winners.length === 0) {
-                return { winner: null, tie: false, prize: CONFIG.MOTM_PRIZE };
-            }
-
-            const isTie = winners.length > 1;
-            const prizePerWinner = isTie ? Math.floor(CONFIG.MOTM_PRIZE / winners.length) : CONFIG.MOTM_PRIZE;
-
-            return {
-                winner: winners,
-                tie: isTie,
-                prize: prizePerWinner,
-                totalPrize: CONFIG.MOTM_PRIZE,
-                points: bestScore
-            };
+            renderMotmCard(data);
         }
 
-        function updateMotmDisplay() {
-            const currentMonth = adminSettings.monthly.currentMonth || 'august';
-            const monthName = CONFIG.SEASON_MONTHS.find(m => m.key === currentMonth)?.name || currentMonth;
-            
-            if (!motmWinners[currentMonth]) {
-                const result = calculateMotmWinner(currentMonth);
-                if (result.winner) {
-                    motmWinners[currentMonth] = {
-                        winners: result.winner.map(w => ({ 
-                            name: w.username || w.name, 
-                            fplTeamName: w.fplTeamName || w.username,
-                            fplTeamId: w.fplTeamId
-                        })),
-                        tie: result.tie,
-                        prize: result.prize,
-                        totalPrize: result.totalPrize,
-                        points: result.points,
-                        month: currentMonth,
-                        monthName: monthName,
-                        date: new Date().toISOString()
-                    };
-                    saveMotmData();
-                }
+        function renderMotmCard(data) {
+            const nameEl = document.getElementById('motmWinnerName');
+            const monthEl = document.getElementById('motmWinnerMonth');
+            const prizeEl = document.getElementById('motmWinnerPrize');
+            const tieLabel = document.getElementById('motmTieLabel');
+            if (!data || !data.winner) {
+                nameEl.textContent = 'No winner yet';
+                monthEl.textContent = data && data.month ? `${monthKeyLabel(data.month)} · Keep playing!` : 'Keep playing!';
+                prizeEl.textContent = `💰 Ksh ${CONFIG.MOTM_PRIZE} Prize`;
+                tieLabel.style.display = 'none';
+                return;
             }
-
-            const currentWinner = motmWinners[currentMonth];
-            if (currentWinner) {
-                const winnerNames = currentWinner.winners.map(w => w.name).join(', ');
-                document.getElementById('motmWinnerName').textContent = currentWinner.tie ? `${winnerNames} (TIE)` : winnerNames;
-                document.getElementById('motmWinnerMonth').textContent = `🏅 ${monthName}`;
-                document.getElementById('motmWinnerPrize').textContent = `💰 Ksh ${currentWinner.prize}${currentWinner.tie ? ` each (Total Ksh ${currentWinner.totalPrize})` : ''}`;
-                const tieLabel = document.getElementById('motmTieLabel');
-                if (currentWinner.tie) {
-                    tieLabel.style.display = 'block';
-                    tieLabel.textContent = `🔗 Tie — Ksh ${currentWinner.prize} each (${currentWinner.winners.length} winners)`;
-                } else {
-                    tieLabel.style.display = 'none';
-                }
-                document.getElementById('motmCard').style.borderColor = currentWinner.tie ? '#3b82f6' : '#f59e0b';
+            const names = data.winners.map(w => w.name).join(', ');
+            const w = data.winner;
+            nameEl.textContent = data.tie ? `${names} (TIE)` : names;
+            monthEl.textContent = `${data.finished ? '🏅' : '📈 Leading'} ${monthKeyLabel(data.month)} · ${w.top3} top-3 finish${w.top3 === 1 ? '' : 'es'} · ${w.totalGwPoints} pts · ${data.gameweeks.length} GW${data.gameweeks.length === 1 ? '' : 's'}`;
+            prizeEl.textContent = motmPrizeText(data);
+            if (data.tie) {
+                tieLabel.style.display = 'block';
+                tieLabel.textContent = `🔗 Tie — prize shared (${data.winners.length} winners)`;
             } else {
-                document.getElementById('motmWinnerName').textContent = 'No winner yet';
-                document.getElementById('motmWinnerMonth').textContent = 'Keep playing!';
-                document.getElementById('motmWinnerPrize').textContent = '💰 Ksh 200 Prize';
-                document.getElementById('motmTieLabel').style.display = 'none';
+                tieLabel.style.display = 'none';
             }
+            document.getElementById('motmCard').style.borderColor = data.tie ? '#3b82f6' : '#f59e0b';
+        }
 
+        // Dropdown + "All Season Winners" + crowns on the Month Tracker
+        async function loadMotmSeason() {
+            try {
+                const result = await api.getMotMSeason();
+                motmSeason = (result.months || []).filter(m => m.winner);
+            } catch (e) {
+                motmSeason = [];
+            }
+            motmWinners = {};
+            motmSeason.filter(m => m.finished).forEach(m => {
+                motmWinners[monthKeyToName(m.month)] = { winners: m.winners, tie: m.tie };
+            });
             updateMotmDropdown();
             updateAllSeasonWinners();
+            if (typeof renderMonthTracker === 'function') { try { renderMonthTracker(); } catch (e) { /* page not ready */ } }
         }
 
         function updateMotmDropdown() {
             const dropdown = document.getElementById('motmHistoryDropdown');
             const currentValue = dropdown.value;
-            
-            while (dropdown.options.length > 1) {
-                dropdown.remove(1);
-            }
-
-            const monthsWithWinners = Object.keys(motmWinners).filter(key => motmWinners[key] && motmWinners[key].winners);
-            
-            if (monthsWithWinners.length === 0) {
+            while (dropdown.options.length > 1) dropdown.remove(1);
+            if (!motmSeason.length) {
                 const opt = document.createElement('option');
                 opt.value = '';
                 opt.textContent = 'No winners yet this season';
                 opt.disabled = true;
                 dropdown.appendChild(opt);
-            } else {
-                const monthOrder = CONFIG.SEASON_MONTHS.map(m => m.key);
-                monthsWithWinners.sort((a, b) => monthOrder.indexOf(a) - monthOrder.indexOf(b));
-                
-                monthsWithWinners.forEach(key => {
-                    const opt = document.createElement('option');
-                    opt.value = key;
-                    const monthName = CONFIG.SEASON_MONTHS.find(m => m.key === key)?.name || key;
-                    const winnerData = motmWinners[key];
-                    const winnerNames = winnerData.winners.map(w => w.name).join(', ');
-                    opt.textContent = `${monthName} — ${winnerNames}`;
-                    dropdown.appendChild(opt);
-                });
+                return;
             }
-
-            if (currentValue && dropdown.querySelector(`option[value="${currentValue}"]`)) {
-                dropdown.value = currentValue;
-            }
+            motmSeason.forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m.month;
+                opt.textContent = `${monthKeyLabel(m.month)} — ${m.winners.map(w => w.name).join(', ')}${m.finished ? '' : ' (so far)'}`;
+                dropdown.appendChild(opt);
+            });
+            if (currentValue && dropdown.querySelector(`option[value="${currentValue}"]`)) dropdown.value = currentValue;
         }
 
-        function showMotmHistory() {
-            const dropdown = document.getElementById('motmHistoryDropdown');
-            const monthKey = dropdown.value;
+        // A past month: winner and the full table (top-3 finishes, wins, points)
+        async function showMotmHistory() {
+            const month = document.getElementById('motmHistoryDropdown').value;
             const display = document.getElementById('motmHistoryDisplay');
-
-            if (!monthKey || !motmWinners[monthKey]) {
+            if (!month) {
                 display.innerHTML = '<div style="color:#999; font-size:0.75rem; text-align:center; padding:10px;">Select a month to view details</div>';
                 return;
             }
-
-            const data = motmWinners[monthKey];
-            const monthName = CONFIG.SEASON_MONTHS.find(m => m.key === monthKey)?.name || monthKey;
-            
-            let html = `
+            display.innerHTML = '<div style="color:#999; font-size:0.75rem; text-align:center; padding:10px;">Loading…</div>';
+            let data;
+            try { data = await api.getMotM(month); } catch (e) {
+                display.innerHTML = '<div style="color:#dc2626; font-size:0.75rem; text-align:center; padding:10px;">Could not load this month</div>';
+                return;
+            }
+            if (!data.winner) {
+                display.innerHTML = '<div style="color:#999; font-size:0.75rem; text-align:center; padding:10px;">No results for this month</div>';
+                return;
+            }
+            const rows = data.tally.slice(0, 10).map((t, i) => `<tr>
+                <td style="padding:2px 4px;">${i + 1}</td>
+                <td style="padding:2px 4px;">${escapeHtml(t.name)}</td>
+                <td style="padding:2px 4px; text-align:center;">${t.top3}</td>
+                <td style="padding:2px 4px; text-align:center;">${t.firsts}</td>
+                <td style="padding:2px 4px; text-align:right;">${t.totalGwPoints}</td></tr>`).join('');
+            display.innerHTML = `
                 <div style="background:linear-gradient(135deg, #fffbeb, #fef3c7); border-radius:12px; padding:12px; border:2px solid #f59e0b;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                         <div>
-                            <div style="font-weight:700; font-size:0.9rem; color:#92400e;">🏆 ${monthName} Winner${data.tie ? 's' : ''}</div>
+                            <div style="font-weight:700; font-size:0.9rem; color:#92400e;">🏆 ${escapeHtml(monthKeyLabel(data.month))} ${data.finished ? 'Winner' : 'Leader so far'}${data.tie ? 's' : ''}</div>
                             <div style="font-size:0.8rem; color:#b45309; margin-top:2px;">
-                                ${data.winners.map(w => `<span style="display:inline-block; background:#fde68a; padding:1px 8px; border-radius:10px; margin:1px;">${w.name}</span>`).join(' ')}
+                                ${data.winners.map(w => `<span style="display:inline-block; background:#fde68a; padding:1px 8px; border-radius:10px; margin:1px;">${escapeHtml(w.name)}</span>`).join(' ')}
                             </div>
                         </div>
-                        <div style="text-align:right;">
-                            <div style="font-weight:700; color:#d97706;">💰 Ksh ${data.prize}${data.tie ? ' each' : ''}</div>
-                            ${data.tie ? '<div style="font-size:0.6rem; color:#3b82f6;">🔗 Tie — prize shared</div>' : ''}
-                        </div>
+                        <div style="text-align:right; font-weight:700; color:#d97706;">${escapeHtml(motmPrizeText(data))}</div>
                     </div>
-                </div>
-            `;
-            display.innerHTML = html;
+                    <table style="width:100%; margin-top:8px; font-size:0.7rem; border-collapse:collapse;">
+                        <tr style="color:#92400e;"><th style="text-align:left;">#</th><th style="text-align:left;">Manager</th><th>Top 3</th><th>1st</th><th style="text-align:right;">Pts</th></tr>
+                        ${rows}
+                    </table>
+                    <div style="font-size:0.6rem; color:#92400e; margin-top:4px;">GWs ${data.gameweeks.join(', ')} · ranked by top-3 finishes, then points, then wins</div>
+                </div>`;
         }
 
         function updateAllSeasonWinners() {
             const container = document.getElementById('allSeasonWinners');
-            const monthsWithWinners = Object.keys(motmWinners).filter(key => motmWinners[key] && motmWinners[key].winners);
-            
-            if (monthsWithWinners.length === 0) {
+            const done = motmSeason.filter(m => m.finished);
+            if (!done.length) {
                 container.innerHTML = '<div style="color:#999; font-size:0.7rem; text-align:center; padding:8px;">No winners yet this season</div>';
                 return;
             }
-
-            const monthOrder = CONFIG.SEASON_MONTHS.map(m => m.key);
-            monthsWithWinners.sort((a, b) => monthOrder.indexOf(a) - monthOrder.indexOf(b));
-
-            let html = '<div class="all-winners-grid">';
-            monthsWithWinners.forEach(key => {
-                const data = motmWinners[key];
-                const monthName = CONFIG.SEASON_MONTHS.find(m => m.key === key)?.name || key;
-                const winnerNames = data.winners.map(w => w.name).join(', ');
-                html += `
-                    <div class="winner-badge">
-                        <div class="month-name">${monthName}</div>
-                        <div class="manager-name">${winnerNames}${data.tie ? ' ✦' : ''}</div>
-                        <div class="prize-amount">Ksh ${data.prize}</div>
-                    </div>
-                `;
-            });
-            html += '</div>';
-            container.innerHTML = html;
+            container.innerHTML = '<div class="all-winners-grid">' + done.map(m => `
+                <div class="winner-badge">
+                    <div class="month-name">${escapeHtml(monthKeyLabel(m.month))}</div>
+                    <div class="manager-name">${escapeHtml(m.winners.map(w => w.name).join(', '))}${m.tie ? ' ✦' : ''}</div>
+                    <div class="prize-amount">${m.winner.top3} top-3 · ${m.winner.totalGwPoints} pts</div>
+                </div>`).join('') + '</div>';
         }
 
         // ============================================

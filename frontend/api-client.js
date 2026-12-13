@@ -327,6 +327,15 @@ class EliteFPLAPI {
     // ============================================
     // CHALLENGE ENDPOINTS
     // ============================================
+    // Manager of the Month (month = 'YYYY-MM'; empty = current month)
+    async getMotM(month) {
+        return this.request('/leaderboard/motm' + (month ? `?month=${encodeURIComponent(month)}` : ''));
+    }
+
+    async getMotMSeason() {
+        return this.request('/leaderboard/motm/season');
+    }
+
     async getChallenges() {
         return this.request('/challenges');
     }
