@@ -471,6 +471,10 @@ router.post('/sync', auth, adminOnly, async (req, res) => {
       updated += r.matchedCount;
     }
 
+    // Save this week's results for Manager of the Month (never blocks the sync)
+    try { await require('../services/motm').snapshotGameweeks({ gameweeks: 'missing' }); }
+    catch (e) { console.error('MotM snapshot failed:', e.message); }
+
     res.json({
       success: true,
       message: `FPL data synced: ${updated} member(s) updated from ${standings.length} league teams`,

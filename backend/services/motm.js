@@ -6,8 +6,6 @@ const GameweekResult = require('../models/GameweekResult');
 const FPL_BASE = 'https://fantasy.premierleague.com/api';
 const FPL_HEADERS = { 'User-Agent': 'Mozilla/5.0' };
 const KENYA_OFFSET_MS = 3 * 60 * 60 * 1000;
-<<<<<<< ours
-=======
 // Manager of the Month starts in this month (YYYY-MM), set by the admin (MotmConfig).
 // Earlier gameweeks are never saved or counted.
 const MotmConfig = require('../models/MotmConfig');
@@ -21,7 +19,6 @@ async function setStartMonth(month) {
     return month;
 }
 
->>>>>>> theirs
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // YYYY-MM of a date in Kenya time (a Saturday 1:30 AM deadline on the 1st counts for that month)
@@ -89,16 +86,11 @@ async function registeredTeams() {
  */
 async function snapshotGameweeks({ gameweeks = 'missing', delayMs = 0, concurrency = 5, log = () => {} } = {}) {
     const events = await fetchEvents();
-<<<<<<< ours
-    const finished = events.filter(e => e.finished === true).sort((a, b) => a.id - b.id);
-    if (!finished.length) return { saved: [], reason: 'No finished gameweeks yet' };
-=======
     const MOTM_START_MONTH = await getStartMonth();
     const finished = events
         .filter(e => e.finished === true && monthOf(e.deadline_time) >= MOTM_START_MONTH)
         .sort((a, b) => a.id - b.id);
     if (!finished.length) return { saved: [], reason: `No finished gameweeks since ${MOTM_START_MONTH} yet` };
->>>>>>> theirs
 
     let targets;
     if (gameweeks === 'all') targets = finished;
@@ -159,12 +151,8 @@ async function ensureRecentSnapshots() {
     lastAutoSnapshot = Date.now();
     try {
         const events = await fetchEvents();
-<<<<<<< ours
-        const finished = events.filter(e => e.finished === true);
-=======
         const MOTM_START_MONTH = await getStartMonth();
         const finished = events.filter(e => e.finished === true && monthOf(e.deadline_time) >= MOTM_START_MONTH);
->>>>>>> theirs
         if (!finished.length) return;
         const latest = Math.max(...finished.map(e => e.id));
         if (await GameweekResult.exists({ gameweek: latest })) return;
@@ -176,12 +164,8 @@ async function ensureRecentSnapshots() {
 
 // Tally one month: top-3 finishes, wins and total points per manager
 async function monthTally(month) {
-<<<<<<< ours
-    const results = await GameweekResult.find({ month }).sort({ gameweek: 1 });
-=======
     // Months before the start month are not part of Manager of the Month
     const results = month < await getStartMonth() ? [] : await GameweekResult.find({ month }).sort({ gameweek: 1 });
->>>>>>> theirs
     const byTeam = new Map();
     for (const r of results) {
         for (const s of r.standings) {
@@ -211,12 +195,8 @@ async function monthTally(month) {
 }
 
 async function seasonWinners() {
-<<<<<<< ours
-    const months = (await GameweekResult.distinct('month')).sort();
-=======
     const MOTM_START_MONTH = await getStartMonth();
     const months = (await GameweekResult.distinct('month')).filter(m => m >= MOTM_START_MONTH).sort();
->>>>>>> theirs
     const out = [];
     for (const month of months) {
         const t = await monthTally(month);
@@ -225,8 +205,4 @@ async function seasonWinners() {
     return out;
 }
 
-<<<<<<< ours
-module.exports = { monthOf, monthNameToKey, rankStandings, snapshotGameweeks, ensureRecentSnapshots, monthTally, seasonWinners };
-=======
 module.exports = { getStartMonth, setStartMonth, monthOf, monthNameToKey, rankStandings, snapshotGameweeks, ensureRecentSnapshots, monthTally, seasonWinners };
->>>>>>> theirs

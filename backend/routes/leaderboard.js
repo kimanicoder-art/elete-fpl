@@ -7,6 +7,9 @@ const { GW_ENTRY_FEE } = require('../config/pricing');
 
 const router = express.Router();
 
+// Manager of the Month: /api/leaderboard/motm and /api/leaderboard/motm/season
+router.use('/motm', require('./motm'));
+
 // Only return safe, non-sensitive fields to the frontend
 const PUBLIC_FIELDS = 'firstName lastName fplTeamName fplData vipActive monthlyPaidMonths';
 
