@@ -128,7 +128,7 @@ async function snapshotGameweeks({ gameweeks = 'missing', delayMs = 0, concurren
             if (!week) continue;   // joined FPL after this gameweek
             rows.push({
                 fplTeamId: String(u.fplTeamId),
-                name: `${u.firstName} ${u.lastName}`.trim() || u.fplTeamName,
+                name: u.fplTeamName || `${u.firstName} ${u.lastName}`.trim(),
                 gwPoints: (week.points || 0) - (week.event_transfers_cost || 0)
             });
         }
@@ -166,11 +166,15 @@ async function ensureRecentSnapshots() {
 async function monthTally(month) {
     // Months before the start month are not part of Manager of the Month
     const results = month < await getStartMonth() ? [] : await GameweekResult.find({ month }).sort({ gameweek: 1 });
+    // Show each manager's FPL team name (looked up now, so older saved weeks show it too)
+    const teamIds = [...new Set(results.flatMap(r => r.standings.map(s => s.fplTeamId)))];
+    const teamNames = new Map((await User.find({ fplTeamId: { $in: teamIds } }).select('fplTeamId fplTeamName'))
+        .filter(u => u.fplTeamName).map(u => [String(u.fplTeamId), u.fplTeamName]));
     const byTeam = new Map();
     for (const r of results) {
         for (const s of r.standings) {
-            const t = byTeam.get(s.fplTeamId) || { fplTeamId: s.fplTeamId, name: s.name, top3: 0, firsts: 0, totalGwPoints: 0, gameweeks: 0 };
-            t.name = s.name;
+            const t = byTeam.get(s.fplTeamId) || { fplTeamId: s.fplTeamId, name: teamNames.get(String(s.fplTeamId)) || s.name, top3: 0, firsts: 0, totalGwPoints: 0, gameweeks: 0 };
+            t.name = teamNames.get(String(s.fplTeamId)) || s.name;
             if (s.rank <= 3) t.top3++;
             if (s.rank === 1) t.firsts++;
             t.totalGwPoints += s.gwPoints || 0;
